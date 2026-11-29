@@ -2,10 +2,12 @@ import Phaser from 'phaser';
 import { createInput, ACTIONS } from '../systems/input.js';
 import {
   placeFromBox, moveThing, putAway, freeSpot, wearOptions, setWear, ownedUpgrades, previousStage, boxFor, FIELD,
+  spotNear, wanders, strollFrom, countingTop,
 } from '../systems/home.js';
+import { numberWord } from '../skills/count.js';
 import { PAGES, HOME_PAGE, pageOf, pageX, farmPages, neighbour, livesOn, directionTo } from '../systems/farmPages.js';
 import { drawHomeBackdrop, buildUpgrade, upgradeSpot, depthAt } from './homeUpgrades.js';
-import { makeTruck, makeGoButton, makeConfetti, emoji, tween, wait } from './ui.js';
+import { makeTruck, makeGoButton, makeConfetti, emoji, tween, wait, popNumber } from './ui.js';
 import { SIDE_COLOR } from './layout.js';
 
 // The shelf along the bottom: things waiting to be placed, then the ways out.
@@ -24,6 +26,8 @@ const TRUCK = { x: 960, y: 506, scale: 0.72 };
 const DRIVE_MS = { first: 1300, more: 600 };
 // Every so often a building gives a little hop, to show it can be played with.
 const INVITE_MS = 6500;
+// And every so often one of the animals he has placed strolls a little way.
+const STROLL_MS = 1800;
 // Dropping a thing lower than this puts it back on the shelf.
 const PUT_AWAY_BELOW = 608;
 const DRAG_DEPTH = 1000;
@@ -52,6 +56,7 @@ export class Home extends Phaser.Scene {
 
   create() {
     this.sfx = this.registry.get('sfx');
+    this.audio = this.registry.get('audio');
     this.state = this.registry.get('state');
     this.farm = this.state.farm;
     this.store = this.registry.get('store');
@@ -78,7 +83,10 @@ export class Home extends Phaser.Scene {
     this.upgradePage = new Map(content.rewards.filter((r) => r.type === 'upgrade').map((r) => [r.value, pageOf(r)]));
 
     // Leaving and coming back must not lose where he put things.
-    this.events.once('shutdown', () => this.store.save(this.state));
+    this.events.once('shutdown', () => {
+      this.store.save(this.state);
+      this.audio.stop();
+    });
 
     drawHomeBackdrop(this);
     // Empty ground counts as a tap too, so tapping away from the open wardrobe closes it.
@@ -92,6 +100,9 @@ export class Home extends Phaser.Scene {
       openWardrobe: () => this.openWardrobe(),
       // The rain cloud's rain falls on whatever is growing.
       water: () => this.upgrades.forEach((upgrade) => upgrade.water?.()),
+      // Counting aloud, for the hen's eggs: how far to count, and saying each number.
+      countTop: () => countingTop(this.state.mastery),
+      count: (n, object) => this.countAloud(n, object),
     };
     const owned = ownedUpgrades(this.farm, content.rewards);
     const fresh = this.registry.get('justBuilt');
@@ -119,6 +130,7 @@ export class Home extends Phaser.Scene {
 
     if (building) this.construct(building, before);
     this.time.addEvent({ delay: INVITE_MS, loop: true, callback: () => this.invite() });
+    this.time.addEvent({ delay: STROLL_MS, loop: true, callback: () => this.stroll() });
   }
 
   // ---------- the buildings ----------
@@ -223,6 +235,19 @@ export class Home extends Phaser.Scene {
     const upgrade = Phaser.Utils.Array.GetRandom(here);
     if (this.tweens.isTweening(upgrade.pivot)) return;
     this.tweens.add({ targets: upgrade.pivot, scale: upgrade.scale * 1.05, duration: 160, yoyo: true, repeat: 1, ease: 'Sine.inOut' });
+  }
+
+  /**
+   * Say a number while something is counted, with the numeral popping up over the
+   * thing being counted (a numeral always goes with a number said aloud). Resolves
+   * when the word has been said. If he has left the farm by then it never resolves,
+   * so a toy that was counting simply stops there.
+   */
+  async countAloud(n, object) {
+    const at = object.getWorldTransformMatrix();
+    popNumber(this, at.tx, at.ty - 70, n).setDepth(650);
+    await this.audio.say([`num-${n}`], numberWord(n));
+    if (!this.sys.isActive()) await new Promise(() => {});
   }
 
   tapUpgrade(id, part = 0) {
@@ -407,7 +432,7 @@ export class Home extends Phaser.Scene {
   place(slot) {
     const entry = this.shelf[slot];
     if (!entry) return;
-    const spot = freeSpot(this.farm, Math.random, this.page);
+    const spot = this.spotFor(this.items.get(entry.id));
     const thing = placeFromBox(this.farm, entry.index, spot.x, spot.y, this.page);
     if (!thing) return;
     this.store.save(this.state);
@@ -424,6 +449,38 @@ export class Home extends Phaser.Scene {
     this.tweens.add({
       targets: obj, y: thing.y, duration: 420, ease: 'Back.out',
       onComplete: () => obj.setDepth(depthAt(thing.y + obj.height / 4)),
+    });
+  }
+
+  /**
+   * Where a new thing lands: beside the building it belongs with (`near` in
+   * rewards.json), if that is built on this page, and otherwise any free spot.
+   */
+  spotFor(item) {
+    const home = this.upgrades.get(item?.near);
+    if (home?.page !== this.page) return freeSpot(this.farm, Math.random, this.page);
+    return spotNear(home.zone.centerX - pageX(this.page), home.zone.centerY);
+  }
+
+  /**
+   * One of the animals on this page strolls a little way from where he put it. Where
+   * it is saved does not change, so it never drifts off: a drag is what moves it.
+   */
+  stroll() {
+    if (this.in.locked) return;
+    const here = [...this.things.values()].filter(({ thing, obj }) =>
+      thing.page === this.page && wanders(this.items.get(thing.item)) && !this.tweens.isTweening(obj) && obj.depth < DRAG_DEPTH);
+    if (here.length === 0) return;
+    const { thing, obj, size } = Phaser.Utils.Array.GetRandom(here);
+    const to = strollFrom(thing);
+    const x = pageX(thing.page) + to.x;
+    // The pictures face left, so one walking right is turned round.
+    obj.setFlipX(x > obj.x);
+    const duration = 500 + Math.hypot(x - obj.x, to.y - obj.y) * 14;
+    this.tweens.add({ targets: obj, angle: { from: -5, to: 5 }, duration: 160, yoyo: true, repeat: Math.max(1, Math.round(duration / 320)), onComplete: () => obj.setAngle(0) });
+    this.tweens.add({
+      targets: obj, x, y: to.y, duration, ease: 'Sine.inOut',
+      onUpdate: () => obj.setDepth(depthAt(obj.y + size / 2)),
     });
   }
 

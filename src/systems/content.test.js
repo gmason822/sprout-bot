@@ -106,7 +106,11 @@ describe('validateContent', () => {
       { id: 'u6', type: 'upgrade', value: 'early', day: 2, replaces: 'tent' },             // arrives before what it replaces
       { id: 'u7', type: 'upgrade', value: 'castle', day: 12, replaces: 'palace' },         // replaces nothing
     );
-    raw.rewards.small = [{ id: 'friend-pig', type: 'friend', emoji: '🐖', once: true, page: 'animals' }, { id: 'small-x', emoji: '🪨', page: 'sea' }];
+    raw.rewards.small = [
+      { id: 'friend-pig', type: 'friend', emoji: '🐖', once: true, page: 'animals', near: 'coop' },
+      { id: 'small-x', emoji: '🪨', page: 'sea' },
+      { id: 'friend-yak', type: 'friend', emoji: '🐃', once: true, near: 'yurt' },   // beside a building that is not there
+    ];
     const { content, errors } = validateContent(raw, GEN);
     const by = Object.fromEntries([...content.rewards, ...content.small].map((r) => [r.id, r]));
     expect(by.u2.replaces).toBe('tent');
@@ -118,7 +122,9 @@ describe('validateContent', () => {
     expect(by.u7.replaces).toBeUndefined();
     expect(by['friend-pig'].page).toBe('animals');
     expect(by['small-x'].page).toBeUndefined();
-    expect(errors).toHaveLength(5);
+    expect(by['friend-pig'].near).toBe('coop');
+    expect(by['friend-yak'].near).toBeUndefined();
+    expect(errors).toHaveLength(6);
   });
 
   it('drops a noise the game cannot make, and keeps the thing', () => {

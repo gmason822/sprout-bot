@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   earnSmall, smallOnOffer, reconcileFarm, placeFromBox, moveThing, putAway, freeSpot, wearOptions, setWear, ownedUpgrades,
   previousStage, ownedBuildings, isSuperseded, boxFor,
+  spotNear, wanders, strollFrom, countingTop,
   clampToField, isPlaceable, MAX_THINGS, FIELD,
 } from './home.js';
 
@@ -181,6 +182,55 @@ describe('freeSpot', () => {
       if (Math.hypot(s.x - 600, s.y - 450) < 60) near++;
     }
     expect(near).toBeLessThan(5);
+  });
+});
+
+describe('living beside a building', () => {
+  it('lands close to the building, but in the field', () => {
+    for (let i = 0; i < 200; i++) {
+      // A building along the back: its middle is above the field.
+      const s = spotNear(560, 250);
+      expect(Math.abs(s.x - 560)).toBeLessThanOrEqual(90);
+      expect(s.y).toBeGreaterThanOrEqual(FIELD.top);
+      expect(s.y).toBeLessThanOrEqual(FIELD.top + 50);
+    }
+    // Beside a building at the edge, it still stays inside the field.
+    expect(spotNear(40, 470, () => 0).x).toBe(FIELD.left);
+  });
+  it('lets friends wander, and anything that says it does', () => {
+    expect(wanders({ id: 'friend-pig', type: 'friend' })).toBe(true);
+    expect(wanders({ id: 'small-snail', wanders: true })).toBe(true);
+    expect(wanders({ id: 'small-rock' })).toBe(false);
+    expect(wanders({ id: 'deco-balloon', type: 'decoration' })).toBe(false);
+    expect(wanders(undefined)).toBe(false);
+  });
+  it('strolls a short way from its own place and never leaves the field', () => {
+    const thing = { item: 'friend-pig', x: 600, y: 450, page: 'animals' };
+    for (let i = 0; i < 200; i++) {
+      const s = strollFrom(thing);
+      expect(Math.hypot(s.x - 600, s.y - 450)).toBeLessThan(85);
+    }
+    expect(strollFrom({ x: FIELD.left, y: FIELD.bottom }, () => 0)).toEqual({ x: FIELD.left, y: FIELD.bottom - 35 });
+    expect(strollFrom({ x: FIELD.right, y: FIELD.top }, () => 1)).toEqual({ x: FIELD.right, y: FIELD.top + 35 });
+    // Its saved place is not changed by a stroll.
+    expect(thing).toEqual({ item: 'friend-pig', x: 600, y: 450, page: 'animals' });
+  });
+});
+
+describe('countingTop', () => {
+  const seen = (n) => ({ box: 1, seen: n, correct: 0, lastSeen: 0 });
+  it('counts to three before he has played the counting game', () => {
+    expect(countingTop({})).toBe(3);
+    expect(countingTop(undefined)).toBe(3);
+    expect(countingTop({ 'count:2': seen(1) })).toBe(3);
+  });
+  it('goes as far as the counting game has taken him', () => {
+    expect(countingTop({ 'count:4': seen(1), 'count:7': seen(2), 'letter-name:B': seen(9) })).toBe(7);
+    // A record he has never actually been asked does not count.
+    expect(countingTop({ 'count:8': seen(0), 'count:5': seen(1) })).toBe(5);
+  });
+  it('never goes past ten', () => {
+    expect(countingTop({ 'count:12': seen(1) })).toBe(10);
   });
 });
 

@@ -48,6 +48,7 @@ export function popNumber(scene, x, y, n) {
     targets: text, y: y - 60, alpha: 0, delay: 520, duration: 320,
     onComplete: () => text.destroy(),
   });
+  return text;
 }
 
 export function makeConfetti(scene) {

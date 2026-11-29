@@ -36,6 +36,19 @@ function oneAtATime(fn) {
   };
 }
 
+/**
+ * For a building with several things to tap that share its animals: while one of
+ * them is busy, the others ignore taps too. Returns the wrapper to put around each.
+ */
+function takeTurns() {
+  let busy = false;
+  return (fn) => async (...args) => {
+    if (busy) return;
+    busy = true;
+    try { await fn(...args); } finally { busy = false; }
+  };
+}
+
 /** Three puffs of smoke drifting up from (x, y). */
 function smoke(scene, add, x, y) {
   for (let i = 0; i < 3; i++) {
@@ -45,6 +58,58 @@ function smoke(scene, add, x, y) {
       onComplete: () => puff.destroy(),
     });
   }
+}
+
+// ---------- animals that come to their food ----------
+
+/**
+ * The animals of one pen, drawn with the same pictures as the games. `homes` is
+ * where each one waits. A `hidden` herd waits indoors, out of sight, and each animal
+ * grows into view as it comes out. The pictures face right.
+ */
+function makeHerd(add, { art, size, homes, hidden = false }) {
+  return homes.map(([x, y]) => {
+    const img = add.image(x, y, art).setDisplaySize(size, size);
+    const animal = { img, size, hidden, home: { x, y }, scale: img.scaleX };
+    if (hidden) img.setScale(0);
+    return animal;
+  });
+}
+
+/** Walk one animal to (x, y), rocking as it goes and facing the way it walks. */
+function trot(scene, animal, x, y, delay = 0) {
+  const { img } = animal;
+  const duration = 360 + Math.hypot(x - img.x, y - img.y) * 2.4;
+  img.setFlipX(x < img.x);
+  scene.tweens.add({
+    targets: img, angle: { from: -7, to: 7 }, delay, duration: 120, yoyo: true, repeat: Math.max(1, Math.round(duration / 240)),
+    onComplete: () => img.setAngle(0),
+  });
+  return tw(scene, { targets: img, x, y, delay, duration, ease: 'Sine.inOut' });
+}
+
+/**
+ * Feeding time: the herd trots to its food at `bin`, eats, calls out in its own
+ * voice (`sound`) and trots home again.
+ */
+async function feed(scene, sfx, herd, bin, sound) {
+  await Promise.all(herd.map(async (animal, i) => {
+    if (animal.hidden) await tw(scene, { targets: animal.img, scale: animal.scale, duration: 200, ease: 'Back.out' });
+    const side = (i - (herd.length - 1) / 2) * animal.size * 0.85;
+    await trot(scene, animal, bin.x + side, bin.y - animal.size * 0.3, i * 140);
+  }));
+  for (let bite = 0; bite < 3; bite++) {
+    sfx.pop(2 + bite);
+    await Promise.all(herd.map(({ img }) => tw(scene, { targets: img, y: img.y + 9, angle: img.flipX ? -14 : 14, duration: 150, yoyo: true })));
+  }
+  sfx.animal(sound);
+  await Promise.all(herd.map(({ img }) => tw(scene, { targets: img, y: img.y - 16, duration: 130, yoyo: true, repeat: 1, ease: 'Quad.out' })));
+  await pause(scene, 300);
+  await Promise.all(herd.map(async (animal, i) => {
+    await trot(scene, animal, animal.home.x, animal.home.y, i * 140);
+    animal.img.setFlipX(false);
+    if (animal.hidden) await tw(scene, { targets: animal.img, scale: 0, duration: 180, ease: 'Quad.in' });
+  }));
 }
 
 // ---------- the home, in four stages ----------
@@ -187,26 +252,39 @@ function barn(scene, { sfx, add, put }) {
   g.fillStyle(0x4e2a1a, 1).fillRoundedRect(left + 88, 140, 34, 30, 6);
   g.lineStyle(4, 0xffffff, 1).strokeRoundedRect(left + 88, 140, 34, 30, 6);
   g.fillStyle(0x2b1810, 1).fillRect(left + 65, 212, 80, BASE - 212);
+  // Her hay stands beside the barn.
+  const hay = { x: left - 84, y: BASE - 40 };
+  add.image(hay.x, hay.y, 'haybale').setDisplaySize(92, 92);
 
-  const cow = put(left + 105, 262, '🐄', 58).setDepth(d).setScale(0);
+  // The cow waits inside, behind the doors.
+  const door = { x: left + 105, y: 268 };
+  const [cow] = makeHerd(add, { art: 'cow', size: 84, homes: [[door.x, door.y]], hidden: true });
   const doors = add.graphics().setDepth(d + 0.01);
   doors.fillStyle(0x7f1d1d, 1).fillRect(left + 65, 212, 80, BASE - 212);
   doors.lineStyle(5, 0xffffff, 1).strokeRect(left + 65, 212, 80, BASE - 212);
   doors.lineBetween(left + 65, 212, left + 145, BASE).lineBetween(left + 145, 212, left + 65, BASE);
+  // Whatever she does, the doors open first and close behind her.
+  const throughDoors = (fn) => async () => {
+    sfx.creak();
+    await tw(scene, { targets: doors, alpha: 0, duration: 260 });
+    await fn();
+    await tw(scene, { targets: doors, alpha: 1, duration: 220 });
+  };
+  const once = takeTurns();
   return {
     zone: rect(left - 18, 104, 246, 202),
-    // The doors open and a cow comes out to say hello.
-    tap: oneAtATime(async () => {
-      sfx.creak();
-      await tw(scene, { targets: doors, alpha: 0, duration: 260 });
-      cow.setPosition(left + 105, 262).setDepth(d + 0.02);
-      await tw(scene, { targets: cow, scale: 1.5, y: 300, duration: 320, ease: 'Back.out' });
-      sfx.moo();
-      await tw(scene, { targets: cow, angle: { from: -8, to: 8 }, duration: 170, yoyo: true, repeat: 2 });
-      cow.setAngle(0);
-      await tw(scene, { targets: cow, scale: 0, y: 262, duration: 260, ease: 'Quad.in' });
-      await tw(scene, { targets: doors, alpha: 1, duration: 220 });
-    }),
+    parts: [
+      // The doors open and the cow comes out to say hello.
+      { zone: rect(left - 18, 104, 246, 202), tap: once(throughDoors(async () => {
+        await tw(scene, { targets: cow.img, scale: cow.scale * 1.25, y: 290, duration: 320, ease: 'Back.out' });
+        sfx.moo();
+        await tw(scene, { targets: cow.img, angle: { from: -8, to: 8 }, duration: 170, yoyo: true, repeat: 2 });
+        cow.img.setAngle(0);
+        await tw(scene, { targets: cow.img, scale: 0, y: door.y, duration: 260, ease: 'Quad.in' });
+      })) },
+      // The hay: she comes out to eat it.
+      { zone: rect(hay.x - 54, BASE - 100, 108, 108), tap: once(throughDoors(() => feed(scene, sfx, [cow], { x: hay.x + 40, y: BASE + 8 }, 'moo'))) },
+    ],
   };
 }
 
@@ -336,9 +414,13 @@ function garage(scene, { sfx, add, put, openWardrobe }) {
   };
 }
 
-function coop(scene, { sfx, add, put }) {
+// The eggs the hen laid last time, so that she does not lay the same number twice running.
+let lastEggs = 0;
+
+function coop(scene, { sfx, add, put, count, countTop }) {
   const d = depthAt(BASE - 4);
   const left = 1128;
+  const mid = left + 50;
   const g = add.graphics().setDepth(d);
   g.fillStyle(0x6b4423, 1).fillRect(left + 8, 276, 8, 26).fillRect(left + 84, 276, 8, 26);
   g.fillStyle(0xe8c58c, 1).fillRect(left, 226, 100, 54);
@@ -346,26 +428,159 @@ function coop(scene, { sfx, add, put }) {
   g.fillStyle(0xa9442b, 1).fillTriangle(left - 12, 228, left + 50, 196, left + 112, 228);
   g.fillStyle(0x2b1810, 1).fillRoundedRect(left + 36, 244, 28, 36, { tl: 14, tr: 14, bl: 0, br: 0 });
   g.lineStyle(6, 0xb9793f, 1).lineBetween(left + 40, 282, left + 14, 304);
-  const hen = put(left + 50, 262, '🐔', 40).setDepth(d + 0.01).setScale(0);
+  // The feeder stands in the yard in front, below where the eggs are laid out.
+  const feeder = { x: mid, y: 402 };
+  g.fillStyle(0x6b4423, 1).fillEllipse(feeder.x, feeder.y + 14, 84, 26);
+  g.fillStyle(0xb9793f, 1).fillEllipse(feeder.x, feeder.y + 8, 84, 26);
+  g.fillStyle(0xf2c94c, 1).fillEllipse(feeder.x, feeder.y + 5, 66, 16);
+  g.fillStyle(0xe0b03a, 1);
+  for (const [dx, dy] of [[-18, 3], [4, 7], [20, 2], [-4, 1]]) g.fillCircle(feeder.x + dx, feeder.y + dy, 3);
+
+  const door = { x: mid, y: 262 };
+  const hens = makeHerd(add, { art: 'hen', size: 46, homes: [[door.x, door.y], [door.x, door.y]], hidden: true });
+  const [hen] = hens;
+  // Laid in two rows of five, so even ten can be seen one by one.
+  const slot = (i) => ({ x: mid - 54 + (i % 5) * 27, y: 322 + Math.floor(i / 5) * 24 });
+
+  const once = takeTurns();
   return {
     zone: rect(left - 12, 194, 126, 114),
-    // A hen pops out and lays an egg, and the egg hatches.
-    tap: oneAtATime(async () => {
-      hen.setPosition(left + 50, 262);
-      await tw(scene, { targets: hen, scale: 1, y: 258, duration: 220, ease: 'Back.out' });
-      sfx.cluck();
-      await tw(scene, { targets: hen, y: 250, duration: 110, yoyo: true, repeat: 2 });
-      const egg = put(left + 20, 318, '🥚', 30).setDepth(depthAt(332)).setScale(0);
-      sfx.pop(4);
-      await tw(scene, { targets: egg, scale: 1, duration: 200, ease: 'Back.out' });
-      scene.tweens.add({ targets: hen, scale: 0, duration: 200 });
-      await tw(scene, { targets: egg, angle: { from: -14, to: 14 }, duration: 110, yoyo: true, repeat: 4 });
-      egg.setText('🐥').setAngle(0);
-      sfx.pop(7);
-      await tw(scene, { targets: egg, y: 308, duration: 140, yoyo: true, repeat: 1 });
-      await tw(scene, { targets: egg, x: left - 150, alpha: 0, duration: 1100, ease: 'Sine.in' });
-      egg.destroy();
-    }),
+    parts: [
+      // A hen comes out and lays some eggs, and they are counted aloud one by one.
+      // Then they all hatch.
+      { zone: rect(left - 12, 194, 126, 114), tap: once(async () => {
+        const top = Math.max(2, Math.min(10, countTop?.() ?? 5));
+        let n = 1 + Math.floor(Math.random() * top);
+        if (n === lastEggs) n = (n % top) + 1;
+        lastEggs = n;
+
+        hen.img.setPosition(door.x, door.y);
+        await tw(scene, { targets: hen.img, scale: hen.scale, y: door.y - 4, duration: 220, ease: 'Back.out' });
+        sfx.cluck();
+        await tw(scene, { targets: hen.img, y: door.y - 12, duration: 110, yoyo: true, repeat: 2 });
+        const eggs = [];
+        for (let i = 0; i < n; i++) {
+          const at = slot(i);
+          const egg = put(door.x - 30, 300, '🥚', 26).setScale(0);
+          eggs.push(egg);
+          sfx.pop(i + 1);
+          scene.tweens.add({ targets: hen.img, y: door.y - 12, duration: 90, yoyo: true });
+          await tw(scene, { targets: egg, x: at.x, y: at.y, scale: 1, angle: 360, duration: 300, ease: 'Sine.out' });
+          egg.setAngle(0);
+          // The number is said, and shown, as each egg arrives.
+          await count?.(i + 1, egg);
+        }
+        await pause(scene, 500);
+        scene.tweens.add({ targets: hen.img, scale: 0, duration: 200 });
+        await Promise.all(eggs.map((egg) => tw(scene, { targets: egg, angle: { from: -14, to: 14 }, duration: 110, yoyo: true, repeat: 3 })));
+        sfx.pop(7);
+        eggs.forEach((egg) => egg.setText('🐥').setAngle(0));
+        await Promise.all(eggs.map((egg) => tw(scene, { targets: egg, y: egg.y - 10, duration: 140, yoyo: true, repeat: 1 })));
+        await Promise.all(eggs.map((egg, i) => tw(scene, { targets: egg, x: egg.x - 150, alpha: 0, delay: i * 60, duration: 1000, ease: 'Sine.in' })));
+        eggs.forEach((egg) => egg.destroy());
+      }) },
+      // The feeder: two hens hop out to peck at the grain.
+      { zone: rect(feeder.x - 56, feeder.y - 40, 112, 84), tap: once(() => feed(scene, sfx, hens, { x: feeder.x, y: feeder.y + 8 }, 'cluck')) },
+    ],
+  };
+}
+
+function pigpen(scene, { sfx, add, put }) {
+  const w = 250;
+  const h = 146;
+  const rail = (g, y) => {
+    g.fillStyle(0xe8c58c, 1).fillRoundedRect(-w / 2, y - 16, w, 8, 4).fillRoundedRect(-w / 2, y - 2, w, 8, 4);
+    for (let x = -w / 2; x <= w / 2; x += w / 5) g.fillStyle(0xc99a5b, 1).fillRoundedRect(x - 6, y - 26, 12, 36, 4);
+  };
+  const back = add.graphics();
+  back.fillStyle(0xb98b55, 1).fillRoundedRect(-w / 2, -h / 2 + 8, w, h - 16, 18);
+  rail(back, -h / 2 + 18);
+  // The mud is on the left, the trough on the right.
+  const mud = { x: -62, y: 14 };
+  back.fillStyle(0x6b4423, 1).fillEllipse(mud.x, mud.y, 112, 70);
+  back.fillStyle(0x7a4b22, 1).fillEllipse(mud.x - 10, mud.y - 8, 70, 34);
+  const trough = { x: 64, y: 24 };
+  back.fillStyle(0x6b4423, 1).fillRoundedRect(trough.x - 50, trough.y - 14, 100, 34, 8);
+  back.fillStyle(0xd9b98a, 1).fillRoundedRect(trough.x - 43, trough.y - 9, 86, 16, 6);
+  const pigs = makeHerd(add, { art: 'pig', size: 74, homes: [[-22, -22], [36, -28]] });
+  // The front rail is drawn last, so the pigs are inside the pen.
+  rail(add.graphics(), h / 2 - 6);
+
+  const once = takeTurns();
+  return {
+    zone: rect(-w / 2, -h / 2, w, h),
+    parts: [
+      // The mud: the pigs trot in, roll about until they are brown, and oink.
+      { zone: rect(-w / 2, -h / 2, w / 2, h), tap: once(async () => {
+        await Promise.all(pigs.map((pig, i) => trot(scene, pig, mud.x - 22 + i * 44, mud.y - 14, i * 120)));
+        sfx.splash();
+        await Promise.all(pigs.map(({ img }, i) => tw(scene, { targets: img, angle: i ? -360 : 360, duration: 520, ease: 'Sine.inOut' })));
+        pigs.forEach(({ img }) => img.setAngle(0).setTint(0x9c6b3f));
+        sfx.animal('oink');
+        await Promise.all(pigs.map(({ img }) => tw(scene, { targets: img, y: img.y - 14, duration: 130, yoyo: true, repeat: 1 })));
+        await pause(scene, 900);
+        await Promise.all(pigs.map((pig, i) => trot(scene, pig, pig.home.x, pig.home.y, i * 120)));
+        pigs.forEach(({ img }) => img.setFlipX(false).clearTint());
+      }) },
+      // The trough: feeding time.
+      { zone: rect(0, -h / 2, w / 2, h), tap: once(() => feed(scene, sfx, pigs, { x: trough.x, y: trough.y + 6 }, 'oink')) },
+    ],
+  };
+}
+
+function stables(scene, { sfx, add, put }) {
+  const g = add.graphics();
+  g.fillStyle(0x6d3b1f, 1).fillPoints([{ x: -140, y: -116 }, { x: -108, y: -166 }, { x: 108, y: -166 }, { x: 140, y: -116 }], true);
+  g.fillStyle(0xa9713d, 1).fillRect(-125, -118, 250, 118);
+  g.lineStyle(3, 0x8d5a2b, 1);
+  for (let x = -100; x < 125; x += 25) g.lineBetween(x, -118, x, 0);
+  g.lineStyle(5, 0x5b3a1e, 1).strokeRect(-125, -118, 250, 118);
+  // Two stalls, dark inside.
+  const stalls = [-58, 58];
+  for (const x of stalls) g.fillStyle(0x2b1810, 1).fillRoundedRect(x - 44, -102, 88, 102, { tl: 14, tr: 14, bl: 0, br: 0 });
+  const horses = makeHerd(add, { art: 'horse', size: 86, homes: stalls.map((x) => [x, -46]) });
+  // Each half-door hangs from its left post and swings open.
+  const doors = stalls.map((x) => {
+    const leaf = add.graphics();
+    leaf.fillStyle(0xc98f4a, 1).fillRoundedRect(0, -46, 88, 46, 4);
+    leaf.lineStyle(4, 0x6b4423, 1).strokeRoundedRect(0, -46, 88, 46, 4);
+    leaf.lineBetween(0, -46, 88, 0).lineBetween(88, -46, 0, 0);
+    return add.container(x - 44, 0, [leaf]);
+  });
+  // Their bucket of apples stands out in the yard.
+  const bucket = { x: 140, y: 122 };
+  const b = add.graphics();
+  b.fillStyle(0x607d8b, 1).fillPoints([{ x: bucket.x - 36, y: bucket.y - 20 }, { x: bucket.x + 36, y: bucket.y - 20 }, { x: bucket.x + 28, y: bucket.y + 30 }, { x: bucket.x - 28, y: bucket.y + 30 }], true);
+  b.fillStyle(0x90a4ae, 1).fillEllipse(bucket.x, bucket.y - 20, 74, 20);
+  b.fillStyle(0xe53935, 1);
+  for (const [dx, dy] of [[-18, -24], [2, -28], [20, -23]]) b.fillCircle(bucket.x + dx, bucket.y + dy, 11);
+  b.lineStyle(4, 0x455a64, 1).beginPath();
+  b.arc(bucket.x, bucket.y - 22, 38, Math.PI, 0, false);
+  b.strokePath();
+
+  const swing = (open) => Promise.all(doors.map((door) => tw(scene, { targets: door, scaleX: open ? 0.18 : 1, duration: 300, ease: 'Sine.inOut' })));
+  const once = takeTurns();
+  return {
+    zone: rect(-130, -166, 260, 172),
+    parts: [
+      // The doors swing open and the horses toss their heads and neigh.
+      { zone: rect(-130, -166, 260, 172), tap: once(async () => {
+        sfx.creak();
+        await swing(true);
+        sfx.animal('neigh');
+        await Promise.all(horses.map(({ img }, i) => tw(scene, { targets: img, y: img.y - 18, angle: i ? 8 : -8, duration: 170, yoyo: true, repeat: 2, delay: i * 90 })));
+        horses.forEach(({ img }) => img.setAngle(0));
+        await pause(scene, 300);
+        await swing(false);
+      }) },
+      // The bucket: they come out for an apple.
+      { zone: rect(bucket.x - 68, bucket.y - 66, 136, 124), tap: once(async () => {
+        sfx.creak();
+        await swing(true);
+        await feed(scene, sfx, horses, { x: bucket.x - 10, y: bucket.y + 4 }, 'neigh');
+        await swing(false);
+      }) },
+    ],
   };
 }
 
@@ -674,7 +889,7 @@ function raincloud(scene, { sfx, add, put, water }) {
 
 const UPGRADES = {
   tent, cabin, farmhouse, bighouse,
-  fence, barn, silo, windmill, tree, garage, coop,
+  fence, barn, silo, windmill, tree, garage, coop, pigpen, stables,
   pond, planter, garden, field, bigfield, well, beehive, scarecrow, raincloud,
 };
 
@@ -695,9 +910,12 @@ const PLACE = {
   garage: { anchor: [1010, BASE], at: [985, 345], scale: 1.25 },
   // The fence runs along the back, behind everything.
   fence: { anchor: [640, BASE], at: [640, BASE], scale: 1 },
-  // Animals.
-  coop: { anchor: [1178, 304], at: [330, 352], scale: 1.7 },
-  barn: { anchor: [560, BASE], at: [800, 352], scale: 1.45 },
+  // Animals: the coop, the stables and the barn along the back, each with its
+  // animals' food in front or beside it, and the pig pen out in the field.
+  coop: { anchor: [1178, 304], at: [245, 340], scale: 1.6 },
+  stables: { anchor: [0, 0], at: [552, 352], scale: 1 },
+  barn: { anchor: [560, BASE], at: [975, 352], scale: 1.18 },
+  pigpen: { anchor: [0, 0], at: [475, 474], scale: 1 },
   // Crops. The plot of beds lies flat in the field, under anything he places.
   windmill: { anchor: [840, BASE], at: [270, 330], scale: 1.25 },
   scarecrow: { anchor: [806, 436], at: [560, 372], scale: 1.3 },
@@ -738,7 +956,8 @@ function addInto(scene, layer) {
  * `pivot` is the whole upgrade as one object, standing on its foot, so it can be
  * grown, shrunk or nudged as a unit. `parts` are its tap targets, each { zone, tap }:
  * most buildings have one, and a builder with several returns its own `parts`. `tap`
- * shows what the building does (its first part). `api` is { sfx, openWardrobe, water },
+ * shows what the building does (its first part). `api` is { sfx, openWardrobe, water,
+ * count, countTop } (see Home.js),
  * and `left` is where its page starts in the wide world.
  */
 export function buildUpgrade(scene, id, api, left = 0) {

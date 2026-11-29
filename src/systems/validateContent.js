@@ -129,7 +129,13 @@ export function validateContent(raw, generatorIds, soundNames = null) {
     if (r.needs !== undefined && !buildings.has(r.needs)) return bad(`${where} needs "${r.needs}", which is not a building in "rewards"`);
     seenRewards.add(r.id);
     return true;
-  }).map(checkSound('rewards.json')).map(checkPage);
+  }).map(checkSound('rewards.json')).map(checkPage).map((r) => {
+    // A thing that belongs beside a building which is not there just lands anywhere.
+    if (r.near === undefined || buildings.has(r.near)) return r;
+    bad(`rewards.json: small thing "${r.id}" is near "${r.near}", which is not a building in "rewards"`);
+    const { near, ...anywhere } = r;
+    return anywhere;
+  });
 
   // Words are optional: a content set with none simply has fewer first-sound pictures.
   const seenWords = new Set();

@@ -126,6 +126,40 @@ export function moveThing(thing, x, y) {
   return thing;
 }
 
+/**
+ * A spot for something that belongs beside a building: close to (x, y), the middle of
+ * that building on its page, but in the field, where things can stand.
+ */
+export function spotNear(x, y, rng = Math.random) {
+  return clampToField(x + (rng() - 0.5) * 180, Math.max(y, FIELD.top + 20) + (rng() - 0.5) * 60);
+}
+
+/** Does this thing walk about by itself? Friends do, and anything that says so. */
+export function wanders(item) {
+  return Boolean(item) && (item.type === 'friend' || item.wanders === true);
+}
+
+/**
+ * Where a wandering thing strolls to next: a short way from its own place, which is
+ * where it was put and where it is saved. It never strays far, so he can find it.
+ */
+export function strollFrom(thing, rng = Math.random) {
+  return clampToField(thing.x + (rng() - 0.5) * 150, thing.y + (rng() - 0.5) * 70);
+}
+
+/**
+ * How high the farm counts aloud (the hen's eggs): as far as the counting game has
+ * taken him, so the farm never counts further than he has been asked to. At least 3,
+ * so there is something to count on the first day, and at most 10.
+ */
+export function countingTop(mastery) {
+  const met = Object.keys(mastery ?? {})
+    .map((id) => /^count:(\d+)$/.exec(id))
+    .filter((m) => m && (mastery[m[0]]?.seen ?? 0) > 0)
+    .map((m) => Number(m[1]));
+  return Math.max(3, Math.min(10, Math.max(0, ...met)));
+}
+
 /** Put a placed thing back in the gift box. */
 export function putAway(farm, thing) {
   const i = farm.placed.indexOf(thing);

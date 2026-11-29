@@ -179,24 +179,30 @@ So that the buildings are not mistaken for scenery, they are drawn large, and ev
 |---|---|---|---|
 | 1 | Tent (the first home) | Home | The flap lifts and a lantern glows inside |
 | 3 | Planter box (the first crops) | Crops | One bed to water, grow, ripen and pick |
-| 5 | Hen house | Animals | A hen pops out and lays an egg, which hatches |
+| 5 | Hen house | Animals | A hen lays eggs, counted aloud, and they hatch. Its feeder brings two hens out to peck |
 | 8 | Garage | Home | The door rolls up and his paints and hats come out to choose from |
 | 11 | Vegetable patch (replaces the planter) | Crops | Two beds: carrots and tomatoes |
-| 14 | Fence and gate | Home | The gate swings open or shut |
-| 17 | Barn | Animals | The doors open and a cow comes out and moos |
+| 14 | Pig pen | Animals | The mud: the pigs roll until they are brown. The trough: they eat |
+| 17 | Fence and gate | Home | The gate swings open or shut |
 | 20 | Scarecrow | Crops | It wobbles and the crow flaps off, then sneaks back |
-| 23 | Cabin (replaces the tent) | Home | Lights go on or off, the door opens, the chimney smokes |
-| 26 | Pond | Pond | A fish jumps and splashes |
-| 29 | Corn field (replaces the patch) | Crops | Three beds: corn as well |
-| 32 | Apple tree | Home | It shakes and apples drop and bounce |
-| 35 | Windmill | Crops | The sails spin fast, then settle |
-| 38 | Well | Home | The bucket goes down, splashes and comes up |
-| 41 | Rain cloud | Crops | It rains on the beds, which all grow a step, then a rainbow comes out |
-| 44 | Farmhouse (replaces the cabin, adds a path) | Home | Lights, door and chimney |
-| 47 | Silo | Crops | Grain pours out and two birds fly down for it |
-| 50 | Big fields (replaces the corn field) | Crops | Four beds, with pumpkins, and wheat along the back |
-| 53 | Beehive | Crops | Bees fly out, loop around and come home |
-| 56 | Big farmhouse (replaces the farmhouse) | Home | Lights window by window, door, chimney, a flag |
+| 23 | Barn | Animals | The doors open and the cow comes out and moos. Her hay bale brings her out to eat |
+| 26 | Cabin (replaces the tent) | Home | Lights go on or off, the door opens, the chimney smokes |
+| 29 | Pond | Pond | A fish jumps and splashes |
+| 32 | Corn field (replaces the patch) | Crops | Three beds: corn as well |
+| 35 | Stables | Animals | The half-doors swing and two horses neigh. Their bucket of apples brings them trotting out |
+| 38 | Apple tree | Home | It shakes and apples drop and bounce |
+| 41 | Windmill | Crops | The sails spin fast, then settle |
+| 44 | Well | Home | The bucket goes down, splashes and comes up |
+| 47 | Rain cloud | Crops | It rains on the beds, which all grow a step, then a rainbow comes out |
+| 50 | Farmhouse (replaces the cabin, adds a path) | Home | Lights, door and chimney |
+| 53 | Silo | Crops | Grain pours out and two birds fly down for it |
+| 56 | Big fields (replaces the corn field) | Crops | Four beds, with pumpkins, and wheat along the back |
+| 59 | Beehive | Crops | Bees fly out, loop around and come home |
+| 62 | Big farmhouse (replaces the farmhouse) | Home | Lights window by window, door, chimney, a flag |
+
+**The animals have pens, and every pen has food.** The hen house, pig pen, barn and stables each have two things to tap: the pen itself, which does its trick, and its food (a grain feeder, a trough, a hay bale, a bucket of apples). Tapping the food brings that pen's animals trotting over; they eat, call out in their own recorded voice, and trot home. The animals are the same drawings as in the games.
+
+**The hen's eggs are counted aloud.** Tapping the hen house brings out a hen who lays a different number of eggs each time. Each egg rolls into a row while the voice says its number and the numeral pops up over it, so the last number said is how many there are. She never lays more than the counting game has asked him for so far (three to begin with, ten at most; `countingTop` in `src/systems/home.js`). This is the one place the home farm counts, and it asks nothing of him.
 
 **The crops are beds.** Each bed is one big thing to tap, and each tap takes it one step on: a watering can waters it and it sprouts, it grows, it ripens, and then he picks it and the crop hops into the crate beside the beds. Every bed keeps its own place in that round, so with four beds there is always something ready for a tap. The rain cloud takes every bed one step on at once, but leaves the picking to him. The beds start again bare on each visit.
 
@@ -208,6 +214,7 @@ So that the buildings are not mistaken for scenery, they are drawn large, and ev
 - **Plain decorations** (flowers, vegetables, bugs, small trees), which can repeat.
 - **One-offs**, each given only once: animal friends, a few bigger decorations, truck paints and robot hats.
 - Paints and hats are only given once he has the garage, and go straight on.
+- **Animal friends live by their pens.** A friend names the building it belongs beside (`near`). Tapped off the shelf it lands there: the piglet in the pig pen, the horse by the stables, the sheep by the barn, the duck on the pond. It is only given once that building is built (`needs`). Friends, and the chick, snail and bugs, stroll a little way by themselves every so often; they never go far from where he put them, and dragging one moves its home.
 - **Each small thing belongs to a page.** Flowers, rocks, bugs and decorations belong at Home; carrots, corn, pumpkins and sunflowers on Crops; most animal friends on Animals, and the duck on the Pond. A thing is only given once its page is open. (Something from an older save whose page is not open yet is kept at Home until it is.)
 
 **On the home farm**
@@ -274,6 +281,8 @@ There is no learning on the home farm on purpose. It is where the rewards for le
   - `once: true` means it is given only one time.
   - `type` is `friend` or `decoration` (placed on the farm; the default), `paint` (`value` is a `#rrggbb` color or `rainbow`) or `hat`. Paints and hats must be `once`.
   - `needs` names a building he must own before this can be given.
+  - `near` names the building it belongs beside: tapped off the shelf, it lands there.
+  - `wanders: true` makes it stroll about by itself. Friends always do.
 - Everything except paint is drawn from its `emoji`, using the device's own emoji font, so a new small reward needs no art.
 
 ### `content/words.json`
