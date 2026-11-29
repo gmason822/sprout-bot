@@ -16,7 +16,7 @@ npm run voice
 Run this after adding content (a new word, shape, counting item or game) or changing `content/voice.json`. Only lines that are new or whose settings changed are generated; lines the game no longer says are deleted. Commit the changed MP3s and `tools/voice/built.json` with the content change. A full run of every line takes about seven minutes.
 
 ### Fixing a line that sounds wrong
-1. In the game, open the parent area and use **Voice check**: it lists every line and plays the one you tap.
+1. In the game, open the parent area and go to **Audio**, then **Spoken lines**: it lists every line and plays the one you tap.
 2. Note the exact words of the line that sounds off.
 3. Add it to `"say"` in `content/voice.json`, with what the engine should be told instead. For example, to change how a word is said or to slow a phrase with a comma:
    ```json
@@ -47,17 +47,29 @@ To add or change one:
 Still without a recording, and so quiet: owl, goat, rooster, turkey, llama and chick. Wikimedia limits how fast files can be fetched by a script, which is why the first batch stopped at six. The rabbit's hop and the mouse's squeak are synthesized.
 
 ## How a line is chosen at play time
-1. Hand-recorded clips for that line, if every one of them exists (see below).
-2. Otherwise the generated file for the whole line.
+1. Hand-recorded clips for that line, if every one of them exists (the files described at the end of this page).
+2. Otherwise the whole line as one clip: the parent's own recording of it, if there is one on this device, and otherwise the generated file.
 3. Otherwise the device's own text-to-speech, so a line added without running `npm run voice` is still spoken.
 
-The parent setting "Use the computer voice only" skips step 1.
+The parent setting "Use the built-in voice only" skips step 1 and the parent's own recordings in step 2.
 
-**Letter sounds** ("the box that says /b/") have no generated voice: a speech engine cannot say a bare sound reliably. That game stays switched off until `sound-<letter>.mp3` is recorded by hand.
+**Letter sounds** ("the box that says /b/") have no generated voice: a speech engine cannot say a bare sound reliably. A letter's sound request is asked only once its sound has been recorded, in the parent area or as a `sound-<letter>.mp3` file. The words before it ("Bring me the box that says") are a generated line like any other.
 
-# Recording your own voice (optional)
+## Your own audio, added in the game
+The parent area's **Audio** tab adds audio on the device itself, with no files to manage.
 
-Nothing below is needed. If you ever want a real voice for some lines, record them with these names and they take over from the generated voice for any line where every clip exists.
+- **Letter sounds:** one row for each letter, with a note on how to say it. Say only the sound, short and clean: "mmm", not "em"; a clipped "b", not "buh".
+- **Spoken lines:** any line the game says. Your recording is used instead of the generated one.
+- **Record** uses the microphone and stops on a second tap or after 10 seconds. **Choose file** takes any audio file up to 2 MB. **Remove** goes back to the built-in sound.
+- What you add is tidied before it is kept: the silence and the tap at each end are cut off, the level is evened out, and it is stored as a small mono file (22 kHz).
+
+These recordings live in the browser's storage on that device (IndexedDB, in a database called `sproutbot-audio`). They are not in the repository, are not sent anywhere, and do not move to another device by themselves; moving them is on the roadmap. Clearing the site's data in the browser removes them. "Reset everything" does not.
+
+The code is in `src/systems/customAudio.js` (the store and the tidying), `src/parent/recorder.js` (the microphone) and `src/parent/audioTab.js`.
+
+# Recording your own voice as files (optional)
+
+Nothing below is needed, and the Audio tab above is the easy way. Files put in the repository are for a voice that should ship with the game to every device. Record them with these names and they take over from the generated voice for any line where every clip exists.
 
 Record in a quiet room on a phone, and speak slowly and cheerfully. Export as `.mp3` (mono, 44.1 kHz is fine). Trim the silence at the start and end. Put files in `public/assets/audio/voice/`.
 

@@ -1,6 +1,9 @@
 // Voice. A line is a list of recorded clips played in order ("need" + "num-3" + "item-apples").
 // If any clip is missing, the whole line is spoken with speechSynthesis instead, so a sentence
 // is never half recorded voice and half robot voice.
+//
+// A parent can also add their own audio on the device (see customAudio.js). A custom
+// clip has the same id as the built-in clip it stands in for, and is played instead.
 
 import { lineClipId } from './lines.js';
 
@@ -34,10 +37,20 @@ export function ttsTimeoutMs(text) {
   return 1500 + words * 600;
 }
 
+/**
+ * Pure: may this custom clip be used? With "the built-in voice only" switched on, a
+ * parent's own recording of a line is left out. Anything else of theirs still plays:
+ * a letter sound has nothing built in to fall back on.
+ */
+export function customAllowed(id, ttsOnly) {
+  return !(ttsOnly && id.startsWith('lines/'));
+}
+
 /** `recorded` is the list of clip names that exist in public/assets/audio/voice/. */
 export function createAudio(recorded = []) {
-  const names = new Set(recorded);
-  const clips = new Map(); // id → HTMLAudioElement, made the first time a clip is needed
+  const built = new Set(recorded);
+  const custom = new Map(); // id → object URL of a parent's own clip
+  const clips = new Map();  // id → HTMLAudioElement, made the first time a clip is needed
   let generation = 0;      // bumped by stop(); in-flight lines check it and bail out
   let current = null;
   let currentDone = null;
@@ -46,12 +59,20 @@ export function createAudio(recorded = []) {
 
   const hasTts = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
 
+  const usesCustom = (id) => custom.has(id) && customAllowed(id, ttsOnly);
+  // Which clips can be played right now: this is what planSequence is asked.
+  const names = { has: (id) => usesCustom(id) || built.has(id) };
+
   function element(id) {
     if (!names.has(id)) return null;
-    if (!clips.has(id)) {
+    const src = usesCustom(id) ? custom.get(id) : `${import.meta.env.BASE_URL}${VOICE_DIR}${id}.mp3`;
+    // Made again if the clip behind this id has changed (recorded, removed, or the
+    // built-in voice switched on or off).
+    if (clips.get(id)?.dataset.src !== src) {
       const el = new Audio();
       el.preload = 'auto';
-      el.src = `${import.meta.env.BASE_URL}${VOICE_DIR}${id}.mp3`;
+      el.dataset.src = src;
+      el.src = src;
       clips.set(id, el);
     }
     return clips.get(id);
@@ -110,9 +131,16 @@ export function createAudio(recorded = []) {
 
   return {
     /** Start loading every recording, so the first request is not delayed. */
-    preload() { names.forEach(element); },
-    /** Has this clip been recorded? */
+    preload() { built.forEach(element); },
+    /** Is there a clip to play for this id, built in or the parent's own? */
     has(id) { return names.has(id); },
+    /** Use a parent's own clip for this id (an object URL), or stop using it (null). */
+    setCustom(id, url) {
+      if (url) custom.set(id, url);
+      else custom.delete(id);
+    },
+    /** Is there a parent's own clip for this id, whether or not it is being used? */
+    isCustom(id) { return custom.has(id); },
     /** Call from the first tap: browsers only allow sound after a user gesture. */
     unlock() {
       if (hasTts()) {

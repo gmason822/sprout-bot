@@ -70,15 +70,18 @@
 }
 .parent-quiet { background: #44566a; }
 .parent-danger { background: #b3402f; }
-.parent-done { display: block; width: 100%; margin-top: 22px; padding: 14px; font-size: 18px; }
+.parent-done { padding: 10px 26px; font-size: 17px; }
+.parent-small { padding: 8px 12px; font-size: 14px; }
+.parent-button:disabled { opacity: 0.4; cursor: default; }
 
 .parent-stepper { display: flex; align-items: center; gap: 12px; }
 .parent-step { width: 46px; height: 46px; padding: 0; font-size: 24px; }
 .parent-count { min-width: 28px; text-align: center; font-size: 20px; font-weight: 700; }
 
 .parent-number { flex: 0 0 84px; width: 84px; text-align: center; font-size: 20px; font-weight: 700; }
-.parent-testing { padding: 12px 14px; border-radius: 10px; background: #33465a; }
-.parent-testing .parent-button { margin-top: 6px; }
+.parent-testing { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #5a4a26; }
+.parent-testing p { margin-bottom: 8px; }
+.parent-testing .parent-button { margin: 0 8px 4px 0; }
 
 .parent-games { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .parent-games .parent-button { padding: 10px 14px; }
@@ -165,20 +168,75 @@
   100% { opacity: 1; transform: scale(0.75); }
 }
 
-/* Voice check: every spoken line as a button. */
-.parent-details summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
-.parent-lines { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.parent-line {
-  padding: 7px 12px;
+/* The top of the parent area: title, Done and the tabs. It stays in view while the
+   tab below it scrolls. */
+.parent-tabbed { padding-top: 0; }
+.parent-head {
+  position: sticky;
+  top: -16px;
+  z-index: 2;
+  margin: 0 -24px;
+  padding: 16px 24px 0;
+  border-radius: 16px 16px 0 0;
+  background: #26323f;
+  border-bottom: 1px solid #3b4a5a;
+}
+.parent-title { display: flex; align-items: center; gap: 12px; }
+.parent-title h1 { margin: 0; }
+.parent-version { flex: 1; margin: 0; }
+.parent-tabs { display: flex; gap: 4px; margin-top: 12px; }
+.parent-tab-button {
+  flex: 1;
+  padding: 11px 6px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 10px 10px 0 0;
+  background: transparent;
+  color: #a9b6c2;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.parent-tab-on { background: #1b2530; color: #fff; box-shadow: inset 0 -3px 0 #3f6fd1; }
+/* The first section of a tab sits straight under the tabs, with no rule above it. */
+.parent-first { margin-top: 6px; border-top: 0; }
+
+/* The Audio tab: one row for each thing that can be recorded. */
+.parent-search { flex: 1 1 auto; }
+.parent-inline { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.parent-clip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 0;
+  border-top: 1px solid #33414f;
+}
+.parent-clip[hidden] { display: none; }
+.parent-clip-name {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
   background: #1b2530;
   color: inherit;
   font: inherit;
-  font-size: 14px;
   text-align: left;
   cursor: pointer;
 }
-.parent-line:active { background: #3f6fd1; }
-/* No generated clip: this one is spoken by the device. */
-.parent-line-device::before { content: "\2022  "; color: #f59e0b; }
+.parent-clip-name:active { background: #3f6fd1; }
+.parent-clip-label::before { content: "\25B6\00A0\00A0"; color: #6b7c8d; font-size: 12px; }
+.parent-clip-big .parent-clip-label { font-size: 20px; font-weight: 700; }
+.parent-clip-hint { margin-left: 12px; color: #a9b6c2; font-size: 14px; }
+/* One of the parent's own. */
+.parent-clip-mine .parent-clip-label::before { color: #22c55e; }
+.parent-clip-mine .parent-clip-name { box-shadow: inset 4px 0 0 #22c55e; }
+.parent-clip-buttons { display: flex; gap: 6px; }
+.parent-clip-note { flex: 1 1 100%; margin: 0; color: #fde047; font-size: 14px; }
+.parent-clip-note:empty { display: none; }
+
+@media (max-width: 520px) {
+  .parent-head { margin: 0 -14px; padding: 12px 14px 0; }
+  .parent-card { padding-left: 14px; padding-right: 14px; }
+  .parent-version { display: none; }
+}

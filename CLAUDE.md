@@ -49,10 +49,11 @@ src/
     farmPages.js       The home farm's pages: their order, which are open, what belongs where
     dayTravel.js       The parent's day control: jump to any day, and put his real farm back
     tryGame.js         The parent's "try a game": one chosen game, with nothing recorded
+    customAudio.js     A parent's own audio, kept on the device: the clip store and tidying a recording
     paint.js           Recolours the truck SVG for paint rewards (wheels, flag and trailer are drawn by makeTruck in scenes/ui.js)
     save.js            Versioned localStorage save, wrapped in try/catch
   skills/              One pure generator per request type, plus index.js (registry) and tiers.js (choosing what to ask next)
-  parent/              The hidden parent area: gate, settings panel, progress view (plain HTML)
+  parent/              The hidden parent area (plain HTML): gate, the tabbed panel, the Audio tab and its recorder, progress view
 content/               JSON data (animals, skills, letters, words, colours, groups, rewards) — edit these, not code, to add content
 public/assets/         Art (Kenney CC0, OpenMoji) and audio
 tools/voice/           Generates the voice files (`npm run voice`)
@@ -96,7 +97,8 @@ Scenes listen for **actions**, never raw keys or pointers. The one exception is 
 - Every spoken line must be discoverable: a skill exports a `...Lines` function listing all it can say, and fixed phrases live in `src/systems/phrases.js`. `src/systems/lines.test.js` fails if a game can say something that is not listed.
 - At play time `audio.js` uses, in order: hand-recorded clips for the line if all exist, the generated line, then speechSynthesis (slow rate, about 0.85).
 - The game learns which clips exist at build time: `vite.config.js` lists the folder as the module `virtual:voice-clips`. Never probe the server for clips at runtime.
-- **Letter sounds cannot be generated or spoken by TTS.** They must be recorded before the letter-sound requests ship.
+- **Letter sounds cannot be generated or spoken by TTS.** A parent records them on the device, in the parent area's Audio tab, and a letter's sound request is only asked once its sound exists.
+- **A parent's own audio stays on the device** (IndexedDB, `src/systems/customAudio.js`), under the clip ids the game already uses, so `audio.js` plays it in place of the built-in clip. It is never committed: the repository is public.
 - Sound effects are synthesized in `src/systems/sfx.js`. Animal noises are the exception: they are real recordings in `public/assets/audio/animals/`, cut from free-licence sources by `tools/sounds/make.py` (recipes in `tools/sounds/recipes.json`) and credited one by one in `CREDITS.md`. Content names a noise with `"sound"`; the names it may use are `SOUND_NAMES` in `sfx.js`.
 
 ## Hosting

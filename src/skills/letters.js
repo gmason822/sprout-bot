@@ -2,6 +2,7 @@
 // Pure functions only, no Phaser.
 
 import { activeItems, boxOf, isSolid, pickItem, shuffle } from '../systems/mastery.js';
+import { lineClipId } from '../systems/lines.js';
 
 const MIN_START = 3;
 
@@ -48,9 +49,13 @@ export function thatsLetter(letter) {
   return { say: ['thats', `letter-${letter.id.toLowerCase()}`], tts: `That's ${letter.id}.` };
 }
 
+// What is said before a letter's sound. It is a generated line like any other; the
+// sound that follows is a clip a parent records on the device (see customAudio.js).
+export const BOX_SAYS = 'Bring me the box that says';
+
 function soundRequest(letter) {
   // No TTS: speechSynthesis cannot say a bare letter sound.
-  return { say: ['box-says', `sound-${letter.id.toLowerCase()}`], tts: null };
+  return { say: [lineClipId(BOX_SAYS), `sound-${letter.id.toLowerCase()}`], tts: null };
 }
 
 /** Generator: choose the next letter (by name or by sound) and build its request. */
@@ -106,11 +111,17 @@ export function generateLetters({ skill, content, mastery = {}, rng = Math.rando
   };
 }
 
-/** Every line this game can say, for the voice generator. Sound requests have no text. */
+/**
+ * Every line this game can say, for the voice generator. A sound request has no text
+ * of its own, only the words that lead up to the sound.
+ */
 export function letterLines(skill, content) {
   const lines = [];
   for (const tier of skill.tiers) {
-    if (tier.ask === 'sound') continue;
+    if (tier.ask === 'sound') {
+      lines.push(BOX_SAYS);
+      continue;
+    }
     for (const letter of content.letters) lines.push(nameRequest(letter, tier.case === 'lower').tts);
   }
   for (const letter of content.letters) lines.push(thatsLetter(letter).tts);

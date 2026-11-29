@@ -29,7 +29,7 @@ Built, waiting for its playtest:
 - Installable and offline (vite-plugin-pwa): the whole game, including any recorded clips, is cached on the device.
 
 Still to do:
-- Record the letter-name and letter-sound clips. Letter-sound requests stay switched off until `sound-<letter>.mp3` exists, because they have no TTS fallback.
+- Record the letter sounds, in the parent area's Audio tab. A letter's sound request stays switched off until its sound is recorded there, because it has no TTS fallback.
 - Install it on the phone and playtest.
 
 ## Milestone 3 — Farm day
@@ -105,8 +105,14 @@ Built, waiting for a listen on the phone:
 - `npm run voice` regenerates whatever changed; `content/voice.json` holds the settings and per-line pronunciation fixes.
 - The parent area has a voice check that plays any line.
 - The engine speaks at normal pace and the audio is then slowed, because asking it to speak slowly added a stray "uh" before numbers.
-- Still open: lines that sound unnatural need to be found by ear and fixed one by one, and letter sounds still need hand recordings.
+- Still open: lines that sound unnatural need to be found by ear and fixed one by one, and the letter sounds need recording in the parent area's Audio tab.
 - Tried and rejected (November 2026): generating the letter sounds with the same engine, as bare sounds and as hisses cut from real words, for "Bear. b, b, bear." in the first-sounds game. They sounded bad. Sounding-out is on hold until there is a better way to make the sounds.
+
+## The parent area
+- **Tabs** (built, waiting for a try on the phone): Settings, Audio, Progress and Testing, under a title and a Done button that stay at the top.
+- **Your own audio** (built, waiting for a try on the phone): letter sounds and any spoken line, recorded with the microphone or chosen from a file, kept on the device only. Recording with a real microphone has not been tried yet.
+- **Moving to another device** (decided, not built): an Export button that packs the recordings, and optionally his progress and farm, into one file for Android's share sheet, and an Import that reads it on the other phone. Importing progress replaces what is there, keeping the old save as a one-step undo. It is a copy, not a sync: true syncing needs an account and a server, which the project does not have.
+- Also possible later: animal noises of your own, and recording his name into the greeting.
 
 ## Long-term
 - **Button box.** Not needed while he plays by touch. The firmware is in `hardware/`, and the game already answers to its keys (arrows move a highlight, Space picks, 1 to 4 pick directly), so building the box later needs no game changes beyond testing.

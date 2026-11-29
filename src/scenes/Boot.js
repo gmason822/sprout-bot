@@ -135,12 +135,16 @@ export class Boot extends Phaser.Scene {
     };
   }
 
-  start(input) {
+  async start(input) {
     input.lock();
+    // These must happen in the tap itself, or the browser refuses them.
     this.registry.get('sfx').unlock();
     this.registry.get('audio').unlock();
     this.registry.get('sfx').beepBoop();
     goFullscreenLandscape(this);
+    // A parent's own recordings are read from the device in a moment. Wait for them,
+    // so a letter sound is not missed by the very first request, but never for long.
+    await Promise.race([this.registry.get('customAudio')?.ready, new Promise((resolve) => setTimeout(resolve, 1500))]);
     this.scene.start('Farm');
   }
 }

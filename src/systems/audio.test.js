@@ -1,5 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { planSequence, ttsTimeoutMs, clipTimeoutMs } from './audio.js';
+import { planSequence, ttsTimeoutMs, clipTimeoutMs, customAllowed } from './audio.js';
+
+describe('customAllowed', () => {
+  it('uses a parent\'s own clips', () => {
+    expect(customAllowed('lines/thank-you-12345678', false)).toBe(true);
+    expect(customAllowed('sound-b', false)).toBe(true);
+  });
+  it('leaves out their recordings of lines when only the built-in voice is wanted', () => {
+    expect(customAllowed('lines/thank-you-12345678', true)).toBe(false);
+    // A letter sound has nothing built in to fall back on, so it always plays.
+    expect(customAllowed('sound-b', true)).toBe(true);
+  });
+});
 
 describe('planSequence', () => {
   const line = ['need', 'num-3', 'item-apples'];

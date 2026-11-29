@@ -5,10 +5,11 @@ import { Home } from './scenes/Home.js';
 import { Request } from './scenes/Request.js';
 import { Sunset } from './scenes/Sunset.js';
 import { createAudio } from './systems/audio.js';
+import { createClipStore, connectCustomAudio } from './systems/customAudio.js';
 import { createSfx } from './systems/sfx.js';
 import { watchForUpdates } from './systems/update.js';
 import { setInputSuspended } from './systems/input.js';
-import { allLines, lineClipId } from './systems/lines.js';
+import { allLines } from './systems/lines.js';
 import { installParentGate } from './parent/gate.js';
 import { openParentPanel } from './parent/panel.js';
 import { travelToDay, keepBookmark, restoreBookmark } from './systems/dayTravel.js';
@@ -40,8 +41,12 @@ const game = new Phaser.Game({
 if (import.meta.env.DEV) window.__game = game;
 
 // One audio and one sfx service for the whole game, shared through the registry.
-game.registry.set('audio', createAudio(voiceClips));
+const voice = createAudio(voiceClips);
+game.registry.set('audio', voice);
 game.registry.set('sfx', createSfx());
+// A parent's own recordings, kept on this device, are handed to the voice as soon as
+// they have been read. Boot waits for that before the first request.
+game.registry.set('customAudio', connectCustomAudio(createClipStore(), voice));
 
 // A newer version is ready. The Boot and Farm scenes reload for it, because those are
 // the two moments when a reload loses nothing.
@@ -82,12 +87,14 @@ installParentGate({
       state,
       content,
       trying: game.registry.get('trying') ?? null,
-      // Lets a parent audition any line and spot ones that sound wrong.
-      voiceCheck: {
+      // Lets a parent hear any line, or one of their own clips, as he would.
+      voice: {
         lines: allLines(content),
-        has: (text) => audio.has(lineClipId(text)),
         speak: (text) => audio.say([], text),
+        playClip: (id) => audio.say([id], null),
+        setTtsOnly: (on) => audio.setTtsOnly(on),
       },
+      customAudio: game.registry.get('customAudio'),
       // Let the parent hear the volume they have just chosen.
       onPreview: ({ volume }) => {
         const sfx = game.registry.get('sfx');
@@ -117,6 +124,8 @@ installParentGate({
         if (reset || settings || restore || keep || moved || tryGame !== undefined) return window.location.reload();
         const sfx = game.registry.get('sfx');
         sfx.setVolume(state.settings.volume * 0.6);
+        // The Audio tab may have been trying the built-in voice out.
+        audio.setTtsOnly(state.settings.ttsOnly);
         resumeGame();
       },
     });

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { generateLetters, letterOrder, pickDistractors } from './letters.js';
+import { generateLetters, letterOrder, pickDistractors, BOX_SAYS } from './letters.js';
+import { lineClipId } from '../systems/lines.js';
 import { generateLeftRight } from './leftright.js';
 import { makeRequest, GENERATOR_IDS } from './index.js';
 import { loadContent } from '../systems/content.js';
@@ -98,7 +99,8 @@ describe('generateLetters', () => {
       const r = generateLetters({ ...ctx, mastery, hasClip: () => true });
       if (r.itemId === 'letter-sound:B') sound = r;
     }
-    expect(sound.say).toEqual(['box-says', 'sound-b']);
+    // The words leading up to it are a generated line; the sound is the parent's clip.
+    expect(sound.say).toEqual([lineClipId(BOX_SAYS), 'sound-b']);
     expect(sound.tts).toBeNull();
     expect(sound.answer.choices).toHaveLength(2);
   });

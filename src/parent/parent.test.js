@@ -4,6 +4,9 @@ import { inHoldZone, isTapBurst } from './gate.js';
 import { progressGroups, progressSummary } from './progress.js';
 import { loadContent } from '../systems/content.js';
 import { GENERATOR_IDS } from '../skills/index.js';
+import { tally, lineMatches } from './audioTab.js';
+import { recordingProblem, canRecord } from './recorder.js';
+import { TABS } from './panel.js';
 
 describe('makeChallenge', () => {
   it('gives three different digits from 1 to 9 with matching words', () => {
@@ -139,5 +142,39 @@ describe('isTapBurst', () => {
   it('does not count taps that are spread out', () => {
     expect(isTapBurst([0, 1000, 2000, 3000, 4000], 4000)).toBe(false);
     expect(isTapBurst([0, 2000, 2100, 2200, 2300, 2400], 2400)).toBe(true);
+  });
+});
+
+describe('the tabs', () => {
+  it('opens on Settings, and keeps testing last', () => {
+    expect(TABS.map((t) => t.id)).toEqual(['settings', 'audio', 'progress', 'testing']);
+    expect(TABS.every((t) => t.label.length > 0)).toBe(true);
+  });
+});
+
+describe('the Audio tab', () => {
+  it('counts what has been recorded', () => {
+    expect(tally(7, 26, 'letter sounds recorded')).toBe('7 of 26 letter sounds recorded.');
+  });
+  it('finds lines by any of their words, in any order', () => {
+    expect(lineMatches('I need three apples!', '')).toBe(true);
+    expect(lineMatches('I need three apples!', 'APPLES')).toBe(true);
+    expect(lineMatches('I need three apples!', 'apples need')).toBe(true);
+    expect(lineMatches('I need three apples!', 'apples four')).toBe(false);
+    expect(lineMatches('I need three apples!', '   ')).toBe(true);
+  });
+});
+
+describe('recording', () => {
+  it('is not offered where there is no microphone to ask for', () => {
+    expect(canRecord()).toBe(false);
+  });
+  it('says what went wrong in plain words, and always offers the other way in', () => {
+    expect(recordingProblem({ name: 'NotAllowedError' })).toMatch(/not allowed/);
+    expect(recordingProblem({ name: 'NotFoundError' })).toMatch(/No microphone/);
+    expect(recordingProblem({ name: 'NotReadableError' })).toMatch(/in use/);
+    for (const name of ['NotAllowedError', 'NotFoundError', 'Whatever', undefined]) {
+      expect(recordingProblem(name ? { name } : null)).toMatch(/hoose a file|try again/);
+    }
   });
 });
