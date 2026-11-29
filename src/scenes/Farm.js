@@ -57,7 +57,7 @@ export class Farm extends Phaser.Scene {
     }
     drawDayRow(this, this.state.today, this.state.settings.deliveriesPerDay);
     this.buildHouseButton();
-    this.truck = makeTruck(this, 640, TRUCK_Y);
+    this.truck = makeTruck(this, 640, TRUCK_Y, { trailer: true });
     this.tweens.add({ targets: this.truck, y: TRUCK_Y - 4, duration: 140, yoyo: true, repeat: -1 });
     this.focusRing = this.add.graphics().setDepth(9).setVisible(false);
 

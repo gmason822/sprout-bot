@@ -1,7 +1,8 @@
-// Checks the parsed content/*.json files. Pure, and it imports only another pure
-// module, so that both the game and the command-line tools (tools/voice/) can use it.
+// Checks the parsed content/*.json files. Pure, and it imports only other pure
+// modules, so that both the game and the command-line tools (tools/voice/) can use it.
 
 import { PAGES } from './farmPages.js';
+import { WEAR_TYPES } from './home.js';
 
 const ANSWER_KINDS = ['count', 'pick'];
 const REWARD_TYPES = ['friend', 'paint', 'hat', 'decoration', 'upgrade'];
@@ -121,11 +122,20 @@ export function validateContent(raw, generatorIds, soundNames = null) {
     if (typeof r?.id !== 'string' || !r.id) return bad('rewards.json: a small thing has no id');
     if (seenRewards.has(r.id)) return bad(`rewards.json: "${r.id}" appears twice`);
     const type = r.type ?? 'decoration';
-    if (!['friend', 'decoration', 'paint', 'hat'].includes(type)) return bad(`${where} has unknown type "${r.type}"`);
+    if (!['friend', 'decoration', ...WEAR_TYPES].includes(type)) return bad(`${where} has unknown type "${r.type}"`);
     if (type === 'paint' && !r.value) return bad(`${where} is a paint with no value`);
-    if (type !== 'paint' && !r.emoji) return bad(`${where} has no emoji to draw it with`);
-    // A paint or hat given twice would be a wasted day, so those must be one-offs.
-    if ((type === 'paint' || type === 'hat') && r.once !== true) return bad(`${where} must be marked "once": true`);
+    // Wheels are drawn from their colours, and a trailer from the drawing it names.
+    const colour = (key) => r[key] === undefined || /^#[0-9a-f]{6}$/i.test(r[key]);
+    if (type === 'wheels') {
+      if (!r.hub || !['hub', 'tyre', 'tread'].every(colour)) return bad(`${where} needs a "hub" colour like "#ff0000" (and "tyre" and "tread", if given, must be colours too)`);
+      if (r.size !== undefined && !(r.size >= 1 && r.size <= 1.35)) return bad(`${where} has a "size" outside 1 to 1.35`);
+    }
+    if (type === 'trailer' && !r.value) return bad(`${where} does not name its drawing in "value"`);
+    if (!['paint', 'wheels', 'trailer'].includes(type) && !r.emoji) return bad(`${where} has no emoji to draw it with`);
+    // A horn that makes no noise is not a horn.
+    if (type === 'horn' && (!r.sound || (soundNames && !soundNames.includes(r.sound)))) return bad(`${where} has no "sound" the game can make`);
+    // Something worn that was given twice would be a wasted day, so those must be one-offs.
+    if (WEAR_TYPES.includes(type) && r.once !== true) return bad(`${where} must be marked "once": true`);
     if (r.needs !== undefined && !buildings.has(r.needs)) return bad(`${where} needs "${r.needs}", which is not a building in "rewards"`);
     seenRewards.add(r.id);
     return true;

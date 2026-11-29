@@ -99,27 +99,101 @@ export function drawPicture(scene, x, y, spec, size) {
   return picture;
 }
 
+const hexInt = (hex, fallback) => (/^#[0-9a-f]{6}$/i.test(hex ?? '') ? parseInt(hex.slice(1), 16) : fallback);
+
 /**
- * The robot's truck: a container, so things loaded into it ride along.
- * It wears whatever paint and hat he has chosen on the farm.
+ * One wheel, drawn from a wheels reward: `tyre` and `hub` colours, `size` (1 is the
+ * truck's own wheel), `tread` (a colour, for knobbly tyres) and an `emoji` for the
+ * hub cap. With nothing given it is the plain wheel. `radius` is the size-1 radius.
  */
-export function makeTruck(scene, x, y) {
+export function drawWheel(scene, x, y, spec = {}, radius = 38) {
+  const r = radius * (spec.size ?? 1);
+  const g = scene.add.graphics();
+  if (spec.tread) {
+    g.fillStyle(hexInt(spec.tread, 0x111111), 1);
+    for (let i = 0; i < 12; i++) g.fillCircle(Math.cos((i / 12) * Math.PI * 2) * r, Math.sin((i / 12) * Math.PI * 2) * r, r * 0.17);
+  }
+  g.fillStyle(hexInt(spec.tyre, 0x263238), 1).fillCircle(0, 0, r);
+  g.lineStyle(r * 0.13, 0x111111, 1).strokeCircle(0, 0, r);
+  g.fillStyle(hexInt(spec.hub, 0xb0bec5), 1).fillCircle(0, 0, r * 0.44);
+  g.lineStyle(r * 0.1, 0x37474f, 1).strokeCircle(0, 0, r * 0.44);
+  const parts = [g];
+  if (spec.emoji) parts.push(emoji(scene, 0, 0, spec.emoji, Math.round(r * 0.62)));
+  return scene.add.container(x, y, parts);
+}
+
+// Where things go on the truck, measured from its middle (the truck is 440 x 240).
+const TRUCK_WHEELS = { x: [-128, 132], y: 76, radius: 38 };
+const TRUCK_HAT = { x: -116, y: -104 };
+const TRUCK_FLAG = { x: -52, foot: -70, top: -128 };
+// A trailer is drawn in the same frame as the truck and hitches on behind the bed.
+export const TRAILER = { width: 140, x: 220 + 4 + 70 };
+
+/**
+ * A trailer by itself, `width` pixels across and centred on (0, 0). Its drawing is a
+ * tall frame, to match the truck's, with the trailer in the lower part of it.
+ */
+export function trailerPicture(scene, art, width) {
+  const height = (width * 240) / TRAILER.width;
+  return scene.add.image(0, -height * 0.11, art).setDisplaySize(width, height);
+}
+
+/** What the farm is wearing of one kind (see WEAR_TYPES in home.js), or undefined. */
+function worn(scene, type) {
   const farm = scene.registry.get('state')?.farm ?? {};
   const content = scene.registry.get('content');
-  const rewards = [...(content?.rewards ?? []), ...(content?.small ?? [])];
-  const painted = `truck-${farm.paint}`;
+  return [...(content?.rewards ?? []), ...(content?.small ?? [])].find((r) => r.id === farm[type] && r.type === type);
+}
+
+/**
+ * The robot's truck: a container, so things loaded into it ride along.
+ * It wears whatever he has chosen on the farm: paint, a hat, wheels and a flag. The
+ * trailer is only hitched on where there is room for it (`trailer: true`).
+ */
+export function makeTruck(scene, x, y, { trailer = false } = {}) {
+  const paint = worn(scene, 'paint');
+  const painted = `truck-${paint?.id}`;
   const truck = scene.add.container(x, y).setDepth(5);
-  truck.add(scene.add.image(0, 0, farm.paint && scene.textures.exists(painted) ? painted : 'truck').setDisplaySize(440, 240));
-  const hat = rewards.find((r) => r.id === farm.hat);
+  const towed = trailer ? worn(scene, 'trailer') : null;
+  // The trailer goes on first, so the truck's bed overlaps its hitch.
+  if (towed && scene.textures.exists(towed.value)) truck.add(scene.add.image(TRAILER.x, 0, towed.value).setDisplaySize(TRAILER.width, 240));
+  truck.add(scene.add.image(0, 0, paint && scene.textures.exists(painted) ? painted : 'truck').setDisplaySize(440, 240));
+  const wheels = worn(scene, 'wheels');
+  if (wheels) {
+    // Bigger wheels stand on the same ground, so they reach further up, not down.
+    const lift = ((wheels.size ?? 1) - 1) * TRUCK_WHEELS.radius;
+    for (const wx of TRUCK_WHEELS.x) truck.add(drawWheel(scene, wx, TRUCK_WHEELS.y - lift, wheels, TRUCK_WHEELS.radius));
+  }
+  const flag = worn(scene, 'flag');
+  if (flag?.emoji) {
+    // The flag flies from a pole at the back of the cab.
+    const pole = scene.add.graphics();
+    pole.lineStyle(5, 0x5f6b7a, 1).lineBetween(TRUCK_FLAG.x, TRUCK_FLAG.foot, TRUCK_FLAG.x, TRUCK_FLAG.top);
+    truck.add([pole, emoji(scene, TRUCK_FLAG.x + 24, TRUCK_FLAG.top + 16, flag.emoji, 46)]);
+  }
+  const hat = worn(scene, 'hat');
   // The hat sits on the robot's head, over the antenna.
-  if (hat?.emoji) truck.add(emoji(scene, -116, -104, hat.emoji, 74));
+  if (hat?.emoji) truck.add(emoji(scene, TRUCK_HAT.x, TRUCK_HAT.y, hat.emoji, 74));
   return truck;
+}
+
+/** Sound the truck's horn: the one he has chosen, or the plain honk. */
+export function soundHorn(scene) {
+  const sfx = scene.registry.get('sfx');
+  if (!sfx.animal(worn(scene, 'horn')?.sound)) sfx.honk();
 }
 
 const RAINBOW = [0xef4444, 0xf59e0b, 0xfde047, 0x22c55e, 0x3b82f6, 0xa855f7];
 
-/** How a reward looks: its emoji, or a pot of paint in its colour. */
+/**
+ * How a reward looks: its emoji, or for the kinds that have none, a pot of paint in
+ * its colour, the wheel itself, or the trailer's drawing.
+ */
 export function rewardPicture(scene, x, y, reward, size) {
+  if (reward.type === 'wheels') return drawWheel(scene, x, y, { ...reward, size: 1 }, size * 0.44);
+  if (reward.type === 'trailer') {
+    return scene.add.container(x, y, [trailerPicture(scene, reward.value, size * 0.9)]);
+  }
   if (reward.type !== 'paint') return emoji(scene, x, y, reward.emoji, size);
   const g = scene.add.graphics();
   const r = size / 2;

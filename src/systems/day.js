@@ -1,7 +1,7 @@
 // The farm day: which animals wait, how far through the day he is, and what
 // arrives at sunset. Pure functions over the saved state.
 
-import { isPlaceable, earnSmall, ownedBuildings, isSuperseded } from './home.js';
+import { isPlaceable, earnSmall, buildingsReached, isSuperseded, isWorn } from './home.js';
 import { farmPages } from './farmPages.js';
 import { shuffle } from './mastery.js';
 
@@ -97,12 +97,11 @@ export function giveDayReward(farm, dayNumber, rewards, small = [], rng = Math.r
   let gift = null;
   if (reward) {
     farm.rewards.push(reward.id);
-    if (reward.type === 'paint') farm.paint = reward.id;
-    if (reward.type === 'hat') farm.hat = reward.id;
+    if (isWorn(reward)) farm[reward.type] = reward.id;
     // A friend or decoration waits on the shelf for him to place at home.
     if (isPlaceable(reward)) farm.box.push(reward.id);
   } else {
-    gift = earnSmall(farm, small, rng, ownedBuildings(farm, rewards), farmPages(farm, rewards));
+    gift = earnSmall(farm, small, rng, buildingsReached(farm, rewards), farmPages(farm, rewards));
   }
   const given = reward ?? gift;
   if (given) {

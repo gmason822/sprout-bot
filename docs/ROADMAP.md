@@ -93,7 +93,7 @@ Built in phases, each one played with before the next:
 1. **The wide farm** (built, waiting for its playtest). Pages, the road, the blue and orange arrows, the house button, a shelf per page, and the 17 existing buildings moved to their pages on a schedule that takes turns. No new drawings.
 2. **Crops** (built, waiting for its playtest). The planter box grows into a vegetable patch, a corn field and big fields: one more bed and one more crop each time. A bed is one big tap target: water, grow, ripen, pick into the crate. The rain cloud waters every bed.
 3. **Animals** (built, waiting for its playtest). A pig pen and stables join the hen house and barn. Every pen has its own food, which brings its animals trotting over to eat. The hen's eggs roll out one by one while the voice counts them. Friends land beside their pens and stroll about.
-4. **Workshop and the truck.** Workshop and depot stages, each with its own door. New small rewards: wheels, horns, flags and trailers, all JSON only.
+4. **Workshop and the truck** (built, waiting for its playtest). The garage grows into a workshop and then a depot, gaining a door each time: paint and hats, then wheels, horns and flags, then trailers. Sixteen new small rewards, all JSON only, plus three trailer drawings and two new horn sounds.
 5. **Pond and Yard.** The dock and boat; the tractor, digger and combine, each driving off to do its job.
 6. **Sky.** A hot-air balloon, and a moon that brings night and stars.
 

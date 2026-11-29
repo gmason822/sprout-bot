@@ -208,8 +208,9 @@ const bighouse = (scene, api) => house(scene, api, {
 
 function fence(scene, { sfx, add, put }) {
   const d = depthAt(BASE);
-  // The gate is in the gap between the well and the garage, where it can be seen.
-  const gate = { left: 805, right: 865 };
+  // The gate is in the gap between the well and the workshop, where it can be seen
+  // however big the workshop has grown.
+  const gate = { left: 748, right: 808 };
   const g = add.graphics().setDepth(d);
   g.fillStyle(0xe8c58c, 1);
   for (const [from, to] of [[30, gate.left], [gate.right, 1250]]) {
@@ -386,33 +387,79 @@ function tree(scene, { sfx, add, put }) {
   };
 }
 
-function garage(scene, { sfx, add, put, openWardrobe }) {
-  const d = depthAt(BASE - 4);
-  const left = 925;
-  const g = add.graphics().setDepth(d);
-  g.fillStyle(0x5d7b8c, 1).fillRect(left - 8, 204, 186, 16);
-  g.fillStyle(0x90a4ae, 1).fillRect(left, 218, 170, BASE - 218);
-  g.lineStyle(5, 0x455a64, 1).strokeRect(left, 218, 170, BASE - 218);
-  g.fillStyle(0x263238, 1).fillRect(left + 22, 238, 126, BASE - 238);
-  // The roller door hangs from the top of the opening and rolls up.
-  const door = add.graphics();
-  door.fillStyle(0xcfd8dc, 1).fillRect(0, 0, 126, BASE - 238);
-  door.lineStyle(3, 0x90a4ae, 1);
-  for (let y = 12; y < BASE - 238; y += 12) door.lineBetween(0, y, 126, y);
-  const roller = add.container(left + 22, 238, [door]).setDepth(d);
-  put(left + 85, 190, '🎨', 34).setDepth(d);
-  return {
-    zone: rect(left - 8, 170, 186, 136),
-    // The door rolls up, and the paints and hats come out to choose from.
-    tap: oneAtATime(async () => {
-      sfx.creak();
-      await tw(scene, { targets: roller, scaleY: 0.12, duration: 320, ease: 'Sine.inOut' });
-      openWardrobe();
-      await pause(scene, 900);
-      await tw(scene, { targets: roller, scaleY: 1, duration: 320, ease: 'Sine.inOut' });
-    }),
-  };
+// ---------- the workshop: a garage that gains a door at each stage ----------
+
+// What is behind each door, as the kinds of thing the truck and robot wear
+// (WEAR_TYPES in src/systems/home.js), and the sign over it.
+const DOORS = [
+  { sign: '🎨', types: ['paint', 'hat'] },
+  { sign: '🔧', types: ['wheels', 'horn', 'flag'] },
+  { sign: '🛒', types: ['trailer'] },
+];
+
+/**
+ * One stage of the workshop, drawn around the middle of its foot. It has the first
+ * `doors` of DOORS, each a roller door that is its own thing to tap: it rolls up and
+ * what is behind it comes out to choose from. `top` draws whatever stands on the roof.
+ */
+function workshopStage(scene, { sfx, add, put, openWardrobe }, { doors, doorWidth, height, wall, trim, roof, top }) {
+  const pad = 14;
+  const width = doors * doorWidth + (doors + 1) * pad;
+  const left = -width / 2;
+  const doorTop = -104;
+  const g = add.graphics();
+  g.fillStyle(roof, 1).fillRect(left - 8, -height - 14, width + 16, 16);
+  g.fillStyle(wall, 1).fillRect(left, -height, width, height);
+  g.lineStyle(5, trim, 1).strokeRect(left, -height, width, height);
+  top?.(g, left, width);
+
+  const parts = DOORS.slice(0, doors).map((door, i) => {
+    const x = left + pad + i * (doorWidth + pad);
+    g.fillStyle(0x263238, 1).fillRect(x, doorTop, doorWidth, -doorTop);
+    // The roller door hangs from the top of the opening and rolls up.
+    const slats = add.graphics();
+    slats.fillStyle(0xcfd8dc, 1).fillRect(0, 0, doorWidth, -doorTop);
+    slats.lineStyle(3, 0x90a4ae, 1);
+    for (let y = 12; y < -doorTop; y += 12) slats.lineBetween(0, y, doorWidth, y);
+    const roller = add.container(x, doorTop, [slats]);
+    put(x + doorWidth / 2, doorTop - 20, door.sign, 30);
+    return {
+      zone: rect(x - pad / 2, -height - 14, doorWidth + pad, height + 20),
+      tap: oneAtATime(async () => {
+        sfx.creak();
+        await tw(scene, { targets: roller, scaleY: 0.12, duration: 320, ease: 'Sine.inOut' });
+        openWardrobe(door.types);
+        await pause(scene, 900);
+        await tw(scene, { targets: roller, scaleY: 1, duration: 320, ease: 'Sine.inOut' });
+      }),
+    };
+  });
+  return { zone: rect(left - 8, -height - 14, width + 16, height + 20), parts };
 }
+
+// The paints and hats.
+const garage = (scene, api) => workshopStage(scene, api, {
+  doors: 1, doorWidth: 170, height: 140, wall: 0x90a4ae, trim: 0x455a64, roof: 0x5d7b8c,
+});
+// A second door, for wheels, horns and flags, and a cog turning on the roof.
+const workshop = (scene, api) => workshopStage(scene, api, {
+  doors: 2, doorWidth: 140, height: 150, wall: 0xc98455, trim: 0x7a3e1d, roof: 0x5d4037,
+  top: () => {
+    const cog = api.put(0, -150 - 34, '⚙️', 46);
+    scene.tweens.add({ targets: cog, angle: 360, duration: 7000, repeat: -1 });
+  },
+});
+// A third door, for trailers, and a flag flying over it.
+const depot = (scene, api) => workshopStage(scene, api, {
+  doors: 3, doorWidth: 116, height: 160, wall: 0x5b8fd1, trim: 0x1e3a6b, roof: 0x1e3a6b,
+  top: (g) => {
+    g.lineStyle(5, 0x1e3a6b, 1).lineBetween(0, -174, 0, -226);
+    const pennant = api.add.triangle(0, -214, 0, 0, 40, 11, 0, 22, 0xfacc15).setOrigin(0, 0.5);
+    scene.tweens.add({ targets: pennant, scaleX: 0.75, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    api.put(-150, -174 - 22, '🚚', 40);
+    api.put(150, -174 - 22, '⚙️', 40);
+  },
+});
 
 // The eggs the hen laid last time, so that she does not lay the same number twice running.
 let lastEggs = 0;
@@ -889,7 +936,7 @@ function raincloud(scene, { sfx, add, put, water }) {
 
 const UPGRADES = {
   tent, cabin, farmhouse, bighouse,
-  fence, barn, silo, windmill, tree, garage, coop, pigpen, stables,
+  fence, barn, silo, windmill, tree, garage, workshop, depot, coop, pigpen, stables,
   pond, planter, garden, field, bigfield, well, beehive, scarecrow, raincloud,
 };
 
@@ -900,14 +947,18 @@ const UPGRADES = {
 // kept clear, because that is where the truck parks, and so are the two ends of the
 // road, where the arrows to the next page are.
 const PLACE = {
-  // Home: the house, the tree, the well and the garage, with the fence behind.
+  // Home: the house, the tree, the well and the workshop, with the fence behind.
   tent: { anchor: [170, BASE], at: [215, 345], scale: 1.3 },
   cabin: { anchor: [170, BASE], at: [215, 345], scale: 1.3 },
   farmhouse: { anchor: [170, BASE], at: [215, 345], scale: 1.3 },
   bighouse: { anchor: [170, BASE], at: [218, 345], scale: 1.25 },
   tree: { anchor: [385, 304], at: [478, 330], scale: 1.2 },
-  well: { anchor: [78, 498], at: [690, 358], scale: 1.25 },
-  garage: { anchor: [1010, BASE], at: [985, 345], scale: 1.25 },
+  well: { anchor: [78, 498], at: [650, 358], scale: 1.25 },
+  // The workshop's three stages are drawn around the middle of their foot. Each is
+  // wider than the last and grows to the right, where the back row has room.
+  garage: { anchor: [0, 0], at: [985, 345], scale: 1 },
+  workshop: { anchor: [0, 0], at: [1000, 345], scale: 1 },
+  depot: { anchor: [0, 0], at: [1035, 345], scale: 1 },
   // The fence runs along the back, behind everything.
   fence: { anchor: [640, BASE], at: [640, BASE], scale: 1 },
   // Animals: the coop, the stables and the barn along the back, each with its

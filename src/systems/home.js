@@ -5,9 +5,16 @@
 //   box      ids of things waiting to be placed, oldest first (repeats allowed)
 //   placed   [{ item, x, y, page }] things standing on the farm; x and y are
 //            measured within the page (see farmPages.js)
-//   paint, hat   what the truck and robot are wearing
+//   paint, hat, wheels, horn, flag, trailer   what the truck and robot are wearing
+//            (one field for each of WEAR_TYPES)
 
 import { HOME_PAGE, pageOf, farmPages, livesOn } from './farmPages.js';
+
+// The kinds of thing that are worn rather than placed: at most one of each is on at
+// a time, and the farm has a field of the same name holding its id. The workshop's
+// doors (src/scenes/homeUpgrades.js) say which kinds each door offers.
+export const WEAR_TYPES = ['paint', 'hat', 'wheels', 'horn', 'flag', 'trailer'];
+export const isWorn = (item) => WEAR_TYPES.includes(item?.type);
 
 // Each placed thing is its own picture, so there is a limit to how many a phone
 // can show comfortably. Past it, the oldest small thing makes room for the new one.
@@ -52,7 +59,8 @@ export function smallOnOffer(farm, small, upgrades = [], open = null) {
 
 /**
  * An ordinary day's reward: one small thing, picked at random. A friend or decoration
- * goes on the shelf for him to place; a paint or hat goes straight on. Something
+ * goes on the shelf for him to place; something worn (paint, a hat, wheels...) goes
+ * straight on. Something
  * marked `once` is remembered so it is never given twice.
  */
 export function earnSmall(farm, small, rng = Math.random, upgrades = [], open = null) {
@@ -60,7 +68,7 @@ export function earnSmall(farm, small, rng = Math.random, upgrades = [], open = 
   if (offer.length === 0) return null;
   const item = offer[Math.min(offer.length - 1, Math.floor(rng() * offer.length))];
   if (item.once) farm.rewards.push(item.id);
-  if (item.type === 'paint' || item.type === 'hat') {
+  if (isWorn(item)) {
     farm[item.type] = item.id;
   } else {
     makeRoom(farm);
@@ -86,8 +94,10 @@ export function reconcileFarm(farm, rewards, small) {
   for (const id of farm.rewards) {
     if (isPlaceable(known.get(id)) && !accounted.has(id)) farm.box.push(id);
   }
-  for (const slot of ['paint', 'hat']) {
-    if (farm[slot] && !known.has(farm[slot])) farm[slot] = null;
+  for (const slot of WEAR_TYPES) {
+    // Something worn must still exist, and be of the kind its slot holds.
+    if (farm[slot] && known.get(farm[slot])?.type !== slot) farm[slot] = null;
+    farm[slot] ??= null;
   }
   return farm;
 }
@@ -192,15 +202,15 @@ export function freeSpot(farm, rng = Math.random, page = HOME_PAGE) {
 /**
  * Everything of one kind he can choose between: "none" first (the plain green truck,
  * or a bare head), then each one he owns. `items` is every reward, big and small;
- * `type` is 'paint' or 'hat'. Returns [null, item, item...].
+ * `type` is one of WEAR_TYPES. Returns [null, item, item...].
  */
 export function wearOptions(farm, items, type) {
   return [null, ...items.filter((r) => r.type === type && farm.rewards.includes(r.id))];
 }
 
-/** Put on the paint or hat with this id, or take it off with null. Only what he owns. */
+/** Put on the thing of this kind with this id, or take it off with null. Only what he owns. */
 export function setWear(farm, items, type, id) {
-  if (type !== 'paint' && type !== 'hat') return false;
+  if (!WEAR_TYPES.includes(type)) return false;
   if (id !== null && !wearOptions(farm, items, type).some((r) => r?.id === id)) return false;
   farm[type] = id;
   return true;
@@ -227,6 +237,16 @@ function stagesBelow(rewards, value) {
 /** Every building he has earned, including stages that have since been replaced. */
 export function ownedBuildings(farm, rewards) {
   return ownedBuildingRewards(farm, rewards).map((r) => r.value);
+}
+
+/**
+ * Every building he has reached: those he has earned, and the earlier stages of
+ * them, earned or not. This is what `needs` is checked against, so that owning the
+ * workshop counts as having the garage it grew out of.
+ */
+export function buildingsReached(farm, rewards) {
+  const owned = ownedBuildings(farm, rewards);
+  return [...new Set([...owned, ...owned.flatMap((value) => stagesBelow(rewards, value))])];
 }
 
 /** Has a later stage of this building already been earned? */

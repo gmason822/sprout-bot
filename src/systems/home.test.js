@@ -3,6 +3,7 @@ import {
   earnSmall, smallOnOffer, reconcileFarm, placeFromBox, moveThing, putAway, freeSpot, wearOptions, setWear, ownedUpgrades,
   previousStage, ownedBuildings, isSuperseded, boxFor,
   spotNear, wanders, strollFrom, countingTop,
+  buildingsReached, WEAR_TYPES,
   clampToField, isPlaceable, MAX_THINGS, FIELD,
 } from './home.js';
 
@@ -249,6 +250,28 @@ describe('choosing what to wear', () => {
     expect(setWear(f, REWARDS, 'paint', null)).toBe(true);
     expect(f).toMatchObject({ paint: null, hat: 'hat-straw' });
   });
+  it('treats every worn kind the same way', () => {
+    const items = [
+      ...REWARDS,
+      { id: 'wheels-gold', type: 'wheels', hub: '#facc15', once: true },
+      { id: 'horn-moo', type: 'horn', emoji: '🐄', sound: 'moo', once: true },
+      { id: 'flag-red', type: 'flag', emoji: '🚩', once: true },
+      { id: 'trailer-hay', type: 'trailer', value: 'trailer-hay', once: true },
+    ];
+    const f = farm();
+    for (const item of items.filter((r) => WEAR_TYPES.includes(r.type) && !r.needs)) {
+      // Earned, it goes straight on, and is never put on the shelf.
+      expect(earnSmall(f, [item]).id).toBe(item.id);
+      expect(f[item.type]).toBe(item.id);
+      expect(wearOptions(f, items, item.type).map((r) => r?.id ?? null)).toEqual([null, item.id]);
+      expect(setWear(f, items, item.type, null)).toBe(true);
+      expect(f[item.type]).toBeNull();
+    }
+    expect(f.box).toEqual([]);
+    // Something in the wrong slot (a damaged save) comes off.
+    const odd = reconcileFarm(farm({ rewards: ['flag-red'], horn: 'flag-red', flag: 'flag-red' }), items, []);
+    expect(odd).toMatchObject({ horn: null, flag: 'flag-red', wheels: null, trailer: null });
+  });
   it('refuses what he does not own, or the wrong kind', () => {
     const f = farm({ rewards: ['paint-blue'] });
     expect(setWear(f, REWARDS, 'paint', 'paint-red')).toBe(false);
@@ -282,6 +305,11 @@ describe('ownedUpgrades and isPlaceable', () => {
     expect(isSuperseded(owning('tent', 'cabin'), BUILDINGS, 'tent')).toBe(true);
     expect(isSuperseded(owning('tent', 'cabin'), BUILDINGS, 'cabin')).toBe(false);
     expect(isSuperseded(owning('tent'), BUILDINGS, 'tent')).toBe(false);
+  });
+  it('counts the earlier stages of what he owns as reached', () => {
+    // The farmhouse without the cabin or tent: both still count, for `needs`.
+    expect(buildingsReached(owning('farmhouse', 'barn'), BUILDINGS).sort()).toEqual(['barn', 'cabin', 'farmhouse', 'tent']);
+    expect(buildingsReached(farm(), BUILDINGS)).toEqual([]);
   });
   it('does not hang on stages that replace each other in a circle', () => {
     const loop = [{ id: 'upgrade-a', type: 'upgrade', value: 'a', replaces: 'b' }, { id: 'upgrade-b', type: 'upgrade', value: 'b', replaces: 'a' }];

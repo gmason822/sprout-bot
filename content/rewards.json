@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_comment": "One reward is given at each sunset. On a set day it is a big one, otherwise a small one. The home farm is several pages side by side (pond, animals, home, crops, yard: see src/systems/farmPages.js), and 'page' says which one a thing belongs on; left out, it is home. A page opens when its first building is earned, so the days below take turns between the pages. BIG ('rewards'): farm buildings and features. Each has the 'day' it arrives on (1 = his first finished farm day) and a 'value' naming a drawing in src/scenes/homeUpgrades.js; it has no emoji, because it is never shown as a picture: the sunset shows a present and the building is then built on the farm. 'replaces' names the building this one is the next stage of (tent, cabin, farmhouse, bighouse are four stages of one home; planter, garden, field, bigfield are four stages of the crops): only the best stage he owns is drawn. SMALL ('small'): cosmetics, picked at random. Plain entries can repeat. 'once': true means it is given only one time. 'type' is friend or decoration (placed on the farm, the default), paint (truck colour; 'value' is #rrggbb or rainbow) or hat (for the robot). A small thing is only given once its page is open. 'needs' names a building he must own before this can be given. 'near' names the building a thing belongs beside: tapped off the shelf, it lands there. A friend walks about by itself; 'wanders': true makes any other small thing do the same. 'sound' is the noise a placed thing makes when tapped: one of the names in src/systems/sfx.js.",
+  "_comment": "One reward is given at each sunset. On a set day it is a big one, otherwise a small one. The home farm is several pages side by side (pond, animals, home, crops, yard: see src/systems/farmPages.js), and 'page' says which one a thing belongs on; left out, it is home. A page opens when its first building is earned, so the days below take turns between the pages. BIG ('rewards'): farm buildings and features. Each has the 'day' it arrives on (1 = his first finished farm day) and a 'value' naming a drawing in src/scenes/homeUpgrades.js; it has no emoji, because it is never shown as a picture: the sunset shows a present and the building is then built on the farm. 'replaces' names the building this one is the next stage of (tent, cabin, farmhouse, bighouse are four stages of one home; planter, garden, field, bigfield are four stages of the crops; garage, workshop, depot are three stages of the workshop): only the best stage he owns is drawn. SMALL ('small'): cosmetics, picked at random. Plain entries can repeat. 'once': true means it is given only one time. 'type' is friend or decoration (placed on the farm, the default), or something worn, which goes straight on and is chosen at the workshop: paint (truck colour; 'value' is #rrggbb or rainbow), hat (for the robot), wheels ('hub' colour, and optionally 'tyre' and 'tread' colours, 'size' from 1 to 1.35 and an 'emoji' hub cap), horn (an 'emoji' and a 'sound'), flag (an 'emoji') or trailer ('value' names its drawing in public/assets/art/). Worn things must be 'once'. A small thing is only given once its page is open. 'needs' names a building he must own before this can be given. 'near' names the building a thing belongs beside: tapped off the shelf, it lands there. A friend walks about by itself; 'wanders': true makes any other small thing do the same. 'sound' is the noise a placed thing makes when tapped: one of the names in src/systems/sfx.js.",
   "small": [
     { "id": "small-tulip", "name": "Tulip", "emoji": "🌷" },
     { "id": "small-sunflower", "page": "crops", "name": "Sunflower", "emoji": "🌻" },
@@ -43,7 +43,25 @@
     { "id": "paint-rainbow", "type": "paint", "name": "Rainbow paint", "value": "rainbow", "once": true, "needs": "garage" },
     { "id": "hat-straw", "type": "hat", "name": "Straw hat", "emoji": "👒", "once": true, "needs": "garage" },
     { "id": "hat-top", "type": "hat", "name": "Top hat", "emoji": "🎩", "once": true, "needs": "garage" },
-    { "id": "hat-crown", "type": "hat", "name": "Crown", "emoji": "👑", "once": true, "needs": "garage" }
+    { "id": "hat-crown", "type": "hat", "name": "Crown", "emoji": "👑", "once": true, "needs": "garage" },
+
+    { "id": "wheels-gold", "type": "wheels", "name": "Gold star wheels", "hub": "#facc15", "emoji": "⭐", "once": true, "needs": "workshop" },
+    { "id": "wheels-chunky", "type": "wheels", "name": "Chunky wheels", "size": 1.2, "hub": "#ef4444", "tread": "#111111", "once": true, "needs": "workshop" },
+    { "id": "wheels-white", "type": "wheels", "name": "White wheels", "tyre": "#f1f5f9", "hub": "#a855f7", "once": true, "needs": "workshop" },
+    { "id": "wheels-flower", "type": "wheels", "name": "Flower wheels", "hub": "#f9a8d4", "emoji": "🌸", "once": true, "needs": "workshop" },
+    { "id": "wheels-monster", "type": "wheels", "name": "Monster wheels", "size": 1.32, "tyre": "#3b2414", "hub": "#22c55e", "tread": "#3b2414", "once": true, "needs": "workshop" },
+    { "id": "horn-train", "type": "horn", "name": "Train whistle", "emoji": "🚂", "sound": "toot", "once": true, "needs": "workshop" },
+    { "id": "horn-ahooga", "type": "horn", "name": "Ahooga horn", "emoji": "📯", "sound": "ahooga", "once": true, "needs": "workshop" },
+    { "id": "horn-moo", "type": "horn", "name": "Moo horn", "emoji": "🐄", "sound": "moo", "once": true, "needs": "workshop" },
+    { "id": "horn-quack", "type": "horn", "name": "Quack horn", "emoji": "🦆", "sound": "quack", "once": true, "needs": "workshop" },
+    { "id": "flag-red", "type": "flag", "name": "Red flag", "emoji": "🚩", "once": true, "needs": "workshop" },
+    { "id": "flag-pirate", "type": "flag", "name": "Pirate flag", "emoji": "🏴‍☠️", "once": true, "needs": "workshop" },
+    { "id": "flag-race", "type": "flag", "name": "Racing flag", "emoji": "🏁", "once": true, "needs": "workshop" },
+    { "id": "flag-fish", "type": "flag", "name": "Fish kite", "emoji": "🎏", "once": true, "needs": "workshop" },
+
+    { "id": "trailer-hay", "type": "trailer", "name": "Hay trailer", "value": "trailer-hay", "once": true, "needs": "depot" },
+    { "id": "trailer-tank", "type": "trailer", "name": "Water tank", "value": "trailer-tank", "once": true, "needs": "depot" },
+    { "id": "trailer-plough", "type": "trailer", "name": "Plough", "value": "trailer-plough", "once": true, "needs": "depot" }
   ],
   "rewards": [
     { "day": 1, "id": "upgrade-tent", "type": "upgrade", "name": "Tent", "value": "tent", "page": "home" },
@@ -53,20 +71,22 @@
     { "day": 11, "id": "upgrade-garden", "type": "upgrade", "name": "Vegetable patch", "value": "garden", "page": "crops", "replaces": "planter" },
     { "day": 14, "id": "upgrade-pigpen", "type": "upgrade", "name": "Pig pen", "value": "pigpen", "page": "animals" },
     { "day": 17, "id": "upgrade-fence", "type": "upgrade", "name": "Fence and gate", "value": "fence", "page": "home" },
-    { "day": 20, "id": "upgrade-scarecrow", "type": "upgrade", "name": "Scarecrow", "value": "scarecrow", "page": "crops" },
+    { "day": 20, "id": "upgrade-workshop", "type": "upgrade", "name": "Workshop", "value": "workshop", "page": "home", "replaces": "garage" },
     { "day": 23, "id": "upgrade-barn", "type": "upgrade", "name": "Barn", "value": "barn", "page": "animals" },
-    { "day": 26, "id": "upgrade-cabin", "type": "upgrade", "name": "Cabin", "value": "cabin", "page": "home", "replaces": "tent" },
+    { "day": 26, "id": "upgrade-scarecrow", "type": "upgrade", "name": "Scarecrow", "value": "scarecrow", "page": "crops" },
     { "day": 29, "id": "upgrade-pond", "type": "upgrade", "name": "Pond", "value": "pond", "page": "pond" },
-    { "day": 32, "id": "upgrade-field", "type": "upgrade", "name": "Corn field", "value": "field", "page": "crops", "replaces": "garden" },
-    { "day": 35, "id": "upgrade-stables", "type": "upgrade", "name": "Stables", "value": "stables", "page": "animals" },
-    { "day": 38, "id": "upgrade-tree", "type": "upgrade", "name": "Apple tree", "value": "tree", "page": "home" },
-    { "day": 41, "id": "upgrade-windmill", "type": "upgrade", "name": "Windmill", "value": "windmill", "page": "crops" },
-    { "day": 44, "id": "upgrade-well", "type": "upgrade", "name": "Well", "value": "well", "page": "home" },
-    { "day": 47, "id": "upgrade-raincloud", "type": "upgrade", "name": "Rain cloud", "value": "raincloud", "page": "crops" },
-    { "day": 50, "id": "upgrade-farmhouse", "type": "upgrade", "name": "Farmhouse", "value": "farmhouse", "page": "home", "replaces": "cabin" },
-    { "day": 53, "id": "upgrade-silo", "type": "upgrade", "name": "Silo", "value": "silo", "page": "crops" },
-    { "day": 56, "id": "upgrade-bigfield", "type": "upgrade", "name": "Big fields", "value": "bigfield", "page": "crops", "replaces": "field" },
-    { "day": 59, "id": "upgrade-beehive", "type": "upgrade", "name": "Beehive", "value": "beehive", "page": "crops" },
-    { "day": 62, "id": "upgrade-bighouse", "type": "upgrade", "name": "Big farmhouse", "value": "bighouse", "page": "home", "replaces": "farmhouse" }
+    { "day": 32, "id": "upgrade-cabin", "type": "upgrade", "name": "Cabin", "value": "cabin", "page": "home", "replaces": "tent" },
+    { "day": 35, "id": "upgrade-field", "type": "upgrade", "name": "Corn field", "value": "field", "page": "crops", "replaces": "garden" },
+    { "day": 38, "id": "upgrade-stables", "type": "upgrade", "name": "Stables", "value": "stables", "page": "animals" },
+    { "day": 41, "id": "upgrade-depot", "type": "upgrade", "name": "Depot", "value": "depot", "page": "home", "replaces": "workshop" },
+    { "day": 44, "id": "upgrade-windmill", "type": "upgrade", "name": "Windmill", "value": "windmill", "page": "crops" },
+    { "day": 47, "id": "upgrade-tree", "type": "upgrade", "name": "Apple tree", "value": "tree", "page": "home" },
+    { "day": 50, "id": "upgrade-raincloud", "type": "upgrade", "name": "Rain cloud", "value": "raincloud", "page": "crops" },
+    { "day": 53, "id": "upgrade-well", "type": "upgrade", "name": "Well", "value": "well", "page": "home" },
+    { "day": 56, "id": "upgrade-silo", "type": "upgrade", "name": "Silo", "value": "silo", "page": "crops" },
+    { "day": 59, "id": "upgrade-farmhouse", "type": "upgrade", "name": "Farmhouse", "value": "farmhouse", "page": "home", "replaces": "cabin" },
+    { "day": 62, "id": "upgrade-bigfield", "type": "upgrade", "name": "Big fields", "value": "bigfield", "page": "crops", "replaces": "field" },
+    { "day": 65, "id": "upgrade-beehive", "type": "upgrade", "name": "Beehive", "value": "beehive", "page": "crops" },
+    { "day": 68, "id": "upgrade-bighouse", "type": "upgrade", "name": "Big farmhouse", "value": "bighouse", "page": "home", "replaces": "farmhouse" }
   ]
 }

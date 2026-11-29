@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 240">
+  <!-- A water tank on wheels. It is drawn in the same frame as the truck, and hitches on at the left. -->
+  <!-- hitch -->
+  <path d="M0 178 H26" stroke="#1c262b" stroke-width="8" stroke-linecap="round"/>
+  <!-- filler cap -->
+  <rect x="60" y="78" width="30" height="18" rx="5" fill="#607d8b" stroke="#37474f" stroke-width="4"/>
+  <!-- tank -->
+  <rect x="14" y="92" width="120" height="78" rx="36" fill="#4fc3f7" stroke="#0277bd" stroke-width="5"/>
+  <path d="M34 112 H104" stroke="#b3e5fc" stroke-width="9" stroke-linecap="round"/>
+  <path d="M50 92 V170 M100 92 V170" stroke="#0288d1" stroke-width="4"/>
+  <!-- tap at the back, with a drip -->
+  <path d="M130 150 H138 V162" fill="none" stroke="#607d8b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M138 172 C133 180 133 186 138 186 C143 186 143 180 138 172 Z" fill="#4fc3f7" stroke="#0277bd" stroke-width="2"/>
+  <!-- chassis -->
+  <rect x="18" y="166" width="116" height="22" rx="8" fill="#37474f" stroke="#1c262b" stroke-width="4"/>
+  <!-- wheel -->
+  <circle cx="76" cy="200" r="32" fill="#263238" stroke="#111" stroke-width="5"/>
+  <circle cx="76" cy="200" r="13" fill="#b0bec5" stroke="#5f6b7a" stroke-width="4"/>
+</svg>

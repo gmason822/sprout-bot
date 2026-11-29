@@ -3,14 +3,14 @@
 // back takes away whatever was earned after that day. Pure functions over the save.
 
 import { giveDayReward } from './day.js';
-import { isPlaceable } from './home.js';
+import { isPlaceable, isWorn } from './home.js';
 
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
 /** Take one reward back off the farm, as if its day had not happened yet. */
 function takeBack(farm, item) {
   if (!item) return;
-  if (item.type === 'paint' || item.type === 'hat') {
+  if (isWorn(item)) {
     if (farm[item.type] === item.id) farm[item.type] = null;
   } else if (isPlaceable(item)) {
     // The newest copy goes: one still on the shelf if there is one, else one he placed.

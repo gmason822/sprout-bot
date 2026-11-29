@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 240">
+  <!-- A plough. It is drawn in the same frame as the truck, and hitches on at the left. -->
+  <!-- hitch and frame -->
+  <path d="M0 178 H30" stroke="#1c262b" stroke-width="8" stroke-linecap="round"/>
+  <path d="M26 178 L52 136 H128" fill="none" stroke="#c62828" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M26 178 L52 136 H128" fill="none" stroke="#ef5350" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- blades, curving down into the ground -->
+  <g fill="#b0bec5" stroke="#546e7a" stroke-width="5" stroke-linejoin="round">
+    <path d="M78 138 C96 164 96 200 70 232 C104 226 118 186 100 138 Z"/>
+    <path d="M110 138 C126 164 126 200 104 232 C134 226 140 186 130 138 Z"/>
+  </g>
+  <!-- a furrow of turned earth -->
+  <path d="M62 234 Q76 222 92 234 Q106 222 122 234" fill="none" stroke="#8d5a2b" stroke-width="6" stroke-linecap="round"/>
+  <!-- wheel -->
+  <circle cx="46" cy="208" r="24" fill="#263238" stroke="#111" stroke-width="5"/>
+  <circle cx="46" cy="208" r="10" fill="#b0bec5" stroke="#5f6b7a" stroke-width="4"/>
+</svg>

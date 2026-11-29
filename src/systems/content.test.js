@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { validateContent, loadContent } from './content.js';
 import { GENERATOR_IDS } from '../skills/index.js';
 import { PAGES, pageOf } from './farmPages.js';
+import { WEAR_TYPES } from './home.js';
 
 const good = () => ({
   letters: { letters: [{ id: 'B' }, { id: 'C', sameSoundAs: ['K'] }, { id: 'K', sameSoundAs: ['C'] }] },
@@ -127,6 +128,28 @@ describe('validateContent', () => {
     expect(errors).toHaveLength(6);
   });
 
+  it('checks the things the truck wears', () => {
+    const raw = good();
+    raw.rewards.small = [
+      { id: 'wheels-gold', type: 'wheels', hub: '#facc15', emoji: '⭐', once: true },
+      { id: 'wheels-big', type: 'wheels', hub: '#ef4444', tyre: '#111111', tread: '#222222', size: 1.3, once: true },
+      { id: 'horn-moo', type: 'horn', emoji: '🐄', sound: 'moo', once: true },
+      { id: 'flag-red', type: 'flag', emoji: '🚩', once: true },
+      { id: 'trailer-hay', type: 'trailer', value: 'trailer-hay', once: true },
+      { id: 'wheels-plain', type: 'wheels', once: true },                            // no hub colour
+      { id: 'wheels-odd', type: 'wheels', hub: 'red', once: true },                  // not a colour
+      { id: 'wheels-huge', type: 'wheels', hub: '#ffffff', size: 3, once: true },    // would not fit the truck
+      { id: 'wheels-twice', type: 'wheels', hub: '#ffffff' },                        // could be given twice
+      { id: 'horn-mute', type: 'horn', emoji: '📯', once: true },                    // no sound
+      { id: 'horn-roar', type: 'horn', emoji: '🦁', sound: 'roar', once: true },     // a sound the game cannot make
+      { id: 'flag-bare', type: 'flag', once: true },                                 // nothing to draw
+      { id: 'trailer-none', type: 'trailer', once: true },                           // no drawing named
+    ];
+    const { content, errors } = validateContent(raw, GEN, ['moo']);
+    expect(content.small.map((r) => r.id)).toEqual(['wheels-gold', 'wheels-big', 'horn-moo', 'flag-red', 'trailer-hay']);
+    expect(errors).toHaveLength(8);
+  });
+
   it('drops a noise the game cannot make, and keeps the thing', () => {
     const raw = good();
     raw.animals.animals[0].sound = 'cluck';
@@ -166,7 +189,9 @@ describe('the real content files', () => {
     // Every big reward is a farm building, and every paint and hat is a one-off small thing.
     expect(content.rewards.length).toBeGreaterThan(10);
     expect(content.rewards.every((r) => r.type === 'upgrade')).toBe(true);
-    expect(content.small.filter((r) => r.type === 'paint' || r.type === 'hat').every((r) => r.once)).toBe(true);
+    expect(content.small.filter((r) => WEAR_TYPES.includes(r.type)).every((r) => r.once)).toBe(true);
+    // Every kind of thing the truck can wear has something to earn.
+    for (const type of WEAR_TYPES) expect(content.small.some((r) => r.type === type), type).toBe(true);
     expect(content.letters).toHaveLength(26);
     // The farm widens one page at a time: a page's first building never arrives
     // before the page between it and home has one.

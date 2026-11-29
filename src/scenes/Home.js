@@ -7,7 +7,7 @@ import {
 import { numberWord } from '../skills/count.js';
 import { PAGES, HOME_PAGE, pageOf, pageX, farmPages, neighbour, livesOn, directionTo } from '../systems/farmPages.js';
 import { drawHomeBackdrop, buildUpgrade, upgradeSpot, depthAt } from './homeUpgrades.js';
-import { makeTruck, makeGoButton, makeConfetti, emoji, tween, wait, popNumber } from './ui.js';
+import { makeTruck, makeGoButton, makeConfetti, emoji, tween, wait, popNumber, drawWheel, soundHorn, trailerPicture, TRAILER } from './ui.js';
 import { SIDE_COLOR } from './layout.js';
 
 // The shelf along the bottom: things waiting to be placed, then the ways out.
@@ -21,7 +21,12 @@ const HOME_BUTTON = { x: 1062, y: SHELF.y, radius: 44 };
 // as everywhere else in the game.
 const ARROW = { x: { '-1': 78, 1: 1202 }, y: 520, radius: 62, hit: 78 };
 // On every page the truck parks at the front right, which the buildings leave clear.
-const TRUCK = { x: 960, y: 506, scale: 0.72 };
+// Towing a trailer it is drawn a little smaller and parks further left, so that the
+// trailer fits in the same space and stops short of the right arrow. `ground` is
+// where its wheels stand.
+const TRUCK = { x: 960, scale: 0.72, ground: 587, towing: { x: 914, scale: 0.62 } };
+// From the middle of the truck's picture down to the bottom of its wheels.
+const TRUCK_WHEEL_DROP = 112;
 // Driving to the page next door, and how much longer each further page takes.
 const DRIVE_MS = { first: 1300, more: 600 };
 // Every so often a building gives a little hop, to show it can be played with.
@@ -97,7 +102,7 @@ export class Home extends Phaser.Scene {
     this.upgrades = new Map();
     this.api = {
       sfx: this.sfx,
-      openWardrobe: () => this.openWardrobe(),
+      openWardrobe: (types) => this.openWardrobe(types),
       // The rain cloud's rain falls on whatever is growing.
       water: () => this.upgrades.forEach((upgrade) => upgrade.water?.()),
       // Counting aloud, for the hen's eggs: how far to count, and saying each number.
@@ -318,10 +323,19 @@ export class Home extends Phaser.Scene {
     this.homeButton.setVisible(this.page !== HOME_PAGE);
   }
 
+  /** Where the truck parks on a page, and how big: { x, y, scale }. */
+  park() {
+    const { x, scale } = this.farm.trailer ? TRUCK.towing : TRUCK;
+    return { x, y: TRUCK.ground - TRUCK_WHEEL_DROP * scale, scale };
+  }
+
   buildTruck() {
     this.truck?.destroy();
-    this.truck = makeTruck(this, pageX(this.page) + TRUCK.x, TRUCK.y).setScale(TRUCK.scale).setDepth(depthAt(TRUCK.y + 70));
-    this.in.tappable(this.truck, 'truck', new Phaser.Geom.Rectangle(-220, -130, 440, 250), Phaser.Geom.Rectangle.Contains);
+    const park = this.park();
+    this.truck = makeTruck(this, pageX(this.page) + park.x, park.y, { trailer: true }).setScale(park.scale).setDepth(depthAt(TRUCK.ground - 10));
+    // A trailer is part of the truck to tap.
+    const width = 440 + (this.farm.trailer ? TRAILER.width + 4 : 0);
+    this.in.tappable(this.truck, 'truck', new Phaser.Geom.Rectangle(-220, -130, width, 250), Phaser.Geom.Rectangle.Contains);
   }
 
   // ---------- driving between pages ----------
@@ -352,14 +366,15 @@ export class Home extends Phaser.Scene {
 
     this.sfx.engine(duration / 1000);
     this.tweens.killTweensOf(this.truck);
-    this.truck.setAngle(0).setScale(dir > 0 ? -TRUCK.scale : TRUCK.scale, TRUCK.scale);
-    const rattle = this.tweens.add({ targets: this.truck, y: TRUCK.y - 4, duration: 110, yoyo: true, repeat: -1 });
+    const park = this.park();
+    this.truck.setAngle(0).setScale(dir > 0 ? -park.scale : park.scale, park.scale);
+    const rattle = this.tweens.add({ targets: this.truck, y: park.y - 4, duration: 110, yoyo: true, repeat: -1 });
     await Promise.all([
-      tween(this, { targets: this.truck, x: pageX(page) + TRUCK.x, duration, ease: 'Sine.inOut' }),
+      tween(this, { targets: this.truck, x: pageX(page) + park.x, duration, ease: 'Sine.inOut' }),
       tween(this, { targets: this.cameras.main, scrollX: pageX(page), duration, ease: 'Sine.inOut' }),
     ]);
     rattle.stop();
-    this.truck.setY(TRUCK.y).setScale(TRUCK.scale);
+    this.truck.setY(park.y).setScale(park.scale);
     this.refreshNav();
   }
 
@@ -421,7 +436,7 @@ export class Home extends Phaser.Scene {
     if (id === 'nav:left') return this.go(neighbour(this.page, -1, this.pages));
     if (id === 'nav:right') return this.go(neighbour(this.page, 1, this.pages));
     if (id === 'nav:home') return this.go(HOME_PAGE);
-    if (id === 'truck') return this.wiggle(this.truck, this.sfx.honk);
+    if (id === 'truck') return this.wiggle(this.truck, () => soundHorn(this));
     if (id.startsWith('box:')) return this.place(Number(id.slice(4)));
     const entry = this.things.get(id);
     // A friend answers in its own voice; anything else just pops.
@@ -519,15 +534,16 @@ export class Home extends Phaser.Scene {
     this.store.save(this.state);
   }
 
-  // ---------- the wardrobe, opened from the garage ----------
+  // ---------- the wardrobe, opened from a door of the garage or workshop ----------
 
   /**
-   * Every paint and hat he owns, in two rows, with "none" first in each and the one
-   * he is wearing ringed. He taps the one he wants.
+   * Everything he owns of the kinds one door offers (`types`, from WEAR_TYPES), a row
+   * for each kind, with "none" first and the one he is wearing ringed. He taps the
+   * one he wants.
    */
-  openWardrobe() {
+  openWardrobe(types = ['paint', 'hat']) {
     this.closeWardrobe();
-    const rows = ['paint', 'hat']
+    const rows = types
       .map((type) => ({ type, options: wearOptions(this.farm, this.allItems, type) }))
       // A row with only "none" in it has nothing to choose.
       .filter((row) => row.options.length > 1);
@@ -554,10 +570,7 @@ export class Home extends Phaser.Scene {
           ring.lineStyle(8, 0xf59e0b, 1).strokeCircle(x, y, WARDROBE.slot / 2 - 3);
           objects.push(ring);
         }
-        // "None" is the plain green truck, or a crossed-out circle for no hat.
-        const picture = type === 'paint'
-          ? this.colourDisc(x, y, item?.value ?? PLAIN_GREEN)
-          : emoji(this, x, y, item?.emoji ?? '🚫', WARDROBE.size - 10);
+        const picture = this.wearPicture(type, item, x, y);
         picture.setScrollFactor(0, 0, true).setDepth(701);
         const half = WARDROBE.slot / 2;
         const area = picture.type === 'Text'
@@ -572,6 +585,19 @@ export class Home extends Phaser.Scene {
 
     this.sfx.pop(4);
     this.wardrobe = { objects };
+  }
+
+  /**
+   * One choice in the wardrobe. `item` is null for "none", which is shown as what the
+   * truck has without it: plain green paint, the plain wheel, the plain horn, or a
+   * crossed-out circle where there is simply nothing.
+   */
+  wearPicture(type, item, x, y) {
+    const size = WARDROBE.size;
+    if (type === 'paint') return this.colourDisc(x, y, item?.value ?? PLAIN_GREEN);
+    if (type === 'wheels') return drawWheel(this, x, y, { ...item, size: 1 }, size / 2 - 3);
+    if (type === 'trailer' && item) return this.add.container(x, y, [trailerPicture(this, item.value, size)]);
+    return emoji(this, x, y, item?.emoji ?? (type === 'horn' ? '📢' : '🚫'), size - 10);
   }
 
   /** A paint choice: a big disc of the colour itself, which reads faster than a pot. */
@@ -601,8 +627,10 @@ export class Home extends Phaser.Scene {
     this.closeWardrobe();
     if (!setWear(this.farm, this.allItems, type, id)) return;
     this.store.save(this.state);
-    this.sfx.pop(5);
     this.buildTruck();
+    // A new horn is heard straight away; anything else is seen.
+    if (type === 'horn') soundHorn(this);
+    else this.sfx.pop(5);
     this.wiggle(this.truck);
   }
 

@@ -19,6 +19,7 @@ const ART = {
   dog: [520, 520], cat: [520, 520], horse: [520, 520], sheep: [520, 520], duck: [520, 520],
   apple: [300, 300], carrot: [300, 300], egg: [300, 300], pumpkin: [300, 300], strawberry: [300, 300], tomato: [300, 300],
   crate: [420, 420], barrel: [420, 420], haybale: [420, 420], flowerpot: [420, 420],
+  'trailer-hay': [280, 480], 'trailer-tank': [280, 480], 'trailer-plough': [280, 480],
   'shape-circle': [420, 420], 'shape-square': [420, 420], 'shape-triangle': [420, 420], 'shape-star': [420, 420],
   'shape-heart': [420, 420], 'shape-rectangle': [420, 420], 'shape-oval': [420, 420], 'shape-diamond': [420, 420],
 };
@@ -122,6 +123,8 @@ export class Boot extends Phaser.Scene {
     return {
       ...content,
       rewards: content.rewards.filter(canDraw),
+      // A trailer names its drawing.
+      small: content.small.filter((r) => r.type !== 'trailer' || has(r.value, 'trailer')),
       animals: content.animals.filter((a) => has(a.id, 'animal')),
       skills: content.skills.map((s) => ({
         ...s,

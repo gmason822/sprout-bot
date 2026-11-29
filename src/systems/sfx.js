@@ -6,7 +6,7 @@ import { ANIMAL_CLIPS } from './animalClips.js';
 
 const ANIMAL_DIR = 'assets/audio/animals/';
 // Noises with no recording: a rabbit is a quiet animal, so it gets a springy hop.
-const SYNTHESIZED_MS = { boing: 450, squeak: 400, honk: 420 };
+const SYNTHESIZED_MS = { boing: 450, squeak: 400, honk: 420, toot: 620, ahooga: 720 };
 
 // The noises content may name with "sound": in animals.json and rewards.json.
 export const SOUND_NAMES = [...Object.keys(ANIMAL_CLIPS), ...Object.keys(SYNTHESIZED_MS)];
@@ -137,6 +137,16 @@ export function createSfx(context = null) {
       for (let i = 0; i < puffs; i++) {
         tone({ freq: 70 + (i % 2) * 14, to: 55, dur: 0.08, type: 'sawtooth', gain: 0.18, delay: i * 0.09 });
       }
+    },
+    /** A horn for the truck: a steam train's whistle, two notes at once. */
+    toot() {
+      tone({ freq: 660, to: 650, dur: 0.58, type: 'square', gain: 0.11 });
+      tone({ freq: 880, to: 870, dur: 0.58, type: 'square', gain: 0.09 });
+    },
+    /** A horn for the truck: an old car's "ah-OO-ga". */
+    ahooga() {
+      tone({ freq: 210, to: 430, dur: 0.26, type: 'sawtooth', gain: 0.2 });
+      tone({ freq: 430, to: 300, dur: 0.42, type: 'sawtooth', gain: 0.2, delay: 0.26 });
     },
     honk() {
       tone({ freq: 392, dur: 0.14, type: 'square', gain: 0.15 });

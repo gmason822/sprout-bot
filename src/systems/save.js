@@ -2,6 +2,8 @@
 // Storage can be missing, full or blocked, so every access is wrapped and the
 // game carries on from memory if saving fails.
 
+import { WEAR_TYPES } from './home.js';
+
 export const SAVE_KEY = 'sproutbot.save.v1';
 export const SAVE_VERSION = 1;
 
@@ -13,7 +15,14 @@ const LOG_MAX = 1500;
 export const DAYS_MAX = 9999;
 
 // `log` is which day gave which reward: [{ day, id }], oldest first.
-const defaultFarm = () => ({ rewards: [], paint: null, hat: null, box: [], placed: [], log: [] });
+// One field for each kind of thing that is worn (paint, hat, wheels...), empty to start.
+const defaultFarm = () => ({
+  rewards: [],
+  ...Object.fromEntries(WEAR_TYPES.map((type) => [type, null])),
+  box: [],
+  placed: [],
+  log: [],
+});
 
 export function defaultSave() {
   return {
@@ -96,7 +105,7 @@ function migrateFarm(raw) {
   const owned = Array.isArray(raw.rewards) ? raw.rewards.filter((id) => typeof id === 'string') : [];
   farm.rewards = [...new Set(owned)];
   // Only something he owns can be worn.
-  for (const slot of ['paint', 'hat']) {
+  for (const slot of WEAR_TYPES) {
     if (farm.rewards.includes(raw[slot])) farm[slot] = raw[slot];
   }
   // The home farm: things waiting in the gift box, and things he has placed.

@@ -38,7 +38,7 @@ Changing a setting saves it and restarts the game at the play button, so nothing
 
 **The sky is the clock.** The sun crosses the sky as deliveries are made, and he watches it move on each time he comes back to the animals. The last request of the day is always asked at sunset, however long the parent has made the day, and the end of the day is night, with stars and a moon. The home farm is always in daylight: every visit there is a fresh morning. The rules are in `src/systems/sky.js` and the drawing in `src/scenes/farmBackdrop.js`.
 
-**Animals answer in their own voices.** Tapping an animal makes its noise: on the animals screen as he picks it, in a request before it repeats what it wants, and on the home farm for any friend he has placed. The noise is named by `"sound"` in `animals.json` and `rewards.json` (moo, cluck, oink, hoot, squeak, boing, quack, baa, bleat, woof, neigh, meow, crow, gobble, hum, peep, honk). They are real recordings, because a synthesized moo does not sound like a cow: short clips in `public/assets/audio/animals/`, cut from free-licence recordings by `tools/sounds/make.py` and credited in `CREDITS.md`. Two are still synthesized in `src/systems/sfx.js`, because they are effects rather than animal voices: the rabbit's springy hop and the mouse's squeak. A name the game does not know is reported at boot and the thing stays quiet.
+**Animals answer in their own voices.** Tapping an animal makes its noise: on the animals screen as he picks it, in a request before it repeats what it wants, and on the home farm for any friend he has placed. The noise is named by `"sound"` in `animals.json` and `rewards.json` (moo, cluck, oink, hoot, squeak, boing, quack, baa, bleat, woof, neigh, meow, crow, gobble, hum, peep, honk, and for the truck's horn toot and ahooga). They are real recordings, because a synthesized moo does not sound like a cow: short clips in `public/assets/audio/animals/`, cut from free-licence recordings by `tools/sounds/make.py` and credited in `CREDITS.md`. Two are still synthesized in `src/systems/sfx.js`, because they are effects rather than animal voices: the rabbit's springy hop and the mouse's squeak. A name the game does not know is reported at boot and the thing stays quiet.
 
 ## Requests
 
@@ -180,25 +180,34 @@ So that the buildings are not mistaken for scenery, they are drawn large, and ev
 | 1 | Tent (the first home) | Home | The flap lifts and a lantern glows inside |
 | 3 | Planter box (the first crops) | Crops | One bed to water, grow, ripen and pick |
 | 5 | Hen house | Animals | A hen lays eggs, counted aloud, and they hatch. Its feeder brings two hens out to peck |
-| 8 | Garage | Home | The door rolls up and his paints and hats come out to choose from |
+| 8 | Garage (the first workshop) | Home | The door rolls up and his paints and hats come out to choose from |
 | 11 | Vegetable patch (replaces the planter) | Crops | Two beds: carrots and tomatoes |
 | 14 | Pig pen | Animals | The mud: the pigs roll until they are brown. The trough: they eat |
 | 17 | Fence and gate | Home | The gate swings open or shut |
-| 20 | Scarecrow | Crops | It wobbles and the crow flaps off, then sneaks back |
+| 20 | Workshop (replaces the garage) | Home | A second door: wheels, horns and flags |
 | 23 | Barn | Animals | The doors open and the cow comes out and moos. Her hay bale brings her out to eat |
-| 26 | Cabin (replaces the tent) | Home | Lights go on or off, the door opens, the chimney smokes |
+| 26 | Scarecrow | Crops | It wobbles and the crow flaps off, then sneaks back |
 | 29 | Pond | Pond | A fish jumps and splashes |
-| 32 | Corn field (replaces the patch) | Crops | Three beds: corn as well |
-| 35 | Stables | Animals | The half-doors swing and two horses neigh. Their bucket of apples brings them trotting out |
-| 38 | Apple tree | Home | It shakes and apples drop and bounce |
-| 41 | Windmill | Crops | The sails spin fast, then settle |
-| 44 | Well | Home | The bucket goes down, splashes and comes up |
-| 47 | Rain cloud | Crops | It rains on the beds, which all grow a step, then a rainbow comes out |
-| 50 | Farmhouse (replaces the cabin, adds a path) | Home | Lights, door and chimney |
-| 53 | Silo | Crops | Grain pours out and two birds fly down for it |
-| 56 | Big fields (replaces the corn field) | Crops | Four beds, with pumpkins, and wheat along the back |
-| 59 | Beehive | Crops | Bees fly out, loop around and come home |
-| 62 | Big farmhouse (replaces the farmhouse) | Home | Lights window by window, door, chimney, a flag |
+| 32 | Cabin (replaces the tent) | Home | Lights go on or off, the door opens, the chimney smokes |
+| 35 | Corn field (replaces the patch) | Crops | Three beds: corn as well |
+| 38 | Stables | Animals | The half-doors swing and two horses neigh. Their bucket of apples brings them trotting out |
+| 41 | Depot (replaces the workshop) | Home | A third door: trailers |
+| 44 | Windmill | Crops | The sails spin fast, then settle |
+| 47 | Apple tree | Home | It shakes and apples drop and bounce |
+| 50 | Rain cloud | Crops | It rains on the beds, which all grow a step, then a rainbow comes out |
+| 53 | Well | Home | The bucket goes down, splashes and comes up |
+| 56 | Silo | Crops | Grain pours out and two birds fly down for it |
+| 59 | Farmhouse (replaces the cabin, adds a path) | Home | Lights, door and chimney |
+| 62 | Big fields (replaces the corn field) | Crops | Four beds, with pumpkins, and wheat along the back |
+| 65 | Beehive | Crops | Bees fly out, loop around and come home |
+| 68 | Big farmhouse (replaces the farmhouse) | Home | Lights window by window, door, chimney, a flag |
+
+**The workshop is where the truck is dressed.** It grows in three stages, and each adds a roller door with a sign over it. Tapping a door rolls it up and opens a small panel of what is behind it, a row for each kind, with "none" first and the one he is wearing ringed:
+- 🎨 **paint and hats** (from the garage on);
+- 🔧 **wheels, horns and flags** (from the workshop on);
+- 🛒 **trailers** (the depot).
+
+Whatever he chooses is worn everywhere the truck appears: on the home farm, on the animals screen and in the games. A trailer is the exception: it is hitched on only on the home farm and the animals screen, where there is room. Towing, the truck is drawn a little smaller on the home farm so that the trailer fits in its parking place. The horn is what the truck sounds when he taps it. All of these are small rewards and are JSON only: wheels are drawn from colours, a horn names one of the game's sounds, a flag is an emoji, and a trailer names a drawing.
 
 **The animals have pens, and every pen has food.** The hen house, pig pen, barn and stables each have two things to tap: the pen itself, which does its trick, and its food (a grain feeder, a trough, a hay bale, a bucket of apples). Tapping the food brings that pen's animals trotting over; they eat, call out in their own recorded voice, and trot home. The animals are the same drawings as in the games.
 
@@ -206,14 +215,14 @@ So that the buildings are not mistaken for scenery, they are drawn large, and ev
 
 **The crops are beds.** Each bed is one big thing to tap, and each tap takes it one step on: a watering can waters it and it sprouts, it grows, it ripens, and then he picks it and the crop hops into the crate beside the beds. Every bed keeps its own place in that round, so with four beds there is always something ready for a tap. The rain cloud takes every bed one step on at once, but leaves the picking to him. The beds start again bare on each visit.
 
-- A building can grow in stages: its `replaces` names the one it takes the place of. The tent, cabin, farmhouse and big farmhouse are four stages of one home, and the planter, vegetable patch, corn field and big fields are four stages of the crops. Only the best stage he owns is drawn, and an early stage is never given once he has a later one.
+- A building can grow in stages: its `replaces` names the one it takes the place of. The tent, cabin, farmhouse and big farmhouse are four stages of one home, and the planter, vegetable patch, corn field and big fields are four stages of the crops, and the garage, workshop and depot three stages of the workshop. Only the best stage he owns is drawn, and an early stage is never given once he has a later one.
 - If a building's day has passed and he does not have it (the schedule was edited, or an older save is further on), the earliest one still owed is given, one per day.
 - A toy ignores taps while it is still doing its thing, so mashing cannot tangle it.
 
 **Small rewards are cosmetics.** On every other day the reward is one small thing, picked at random:
 - **Plain decorations** (flowers, vegetables, bugs, small trees), which can repeat.
-- **One-offs**, each given only once: animal friends, a few bigger decorations, truck paints and robot hats.
-- Paints and hats are only given once he has the garage, and go straight on.
+- **One-offs**, each given only once: animal friends, a few bigger decorations, and things to wear: truck paints, robot hats, wheels, horns, flags and trailers.
+- Things to wear go straight on, and are only given once he has the door they live behind: paints and hats need the garage, wheels, horns and flags the workshop, and trailers the depot.
 - **Animal friends live by their pens.** A friend names the building it belongs beside (`near`). Tapped off the shelf it lands there: the piglet in the pig pen, the horse by the stables, the sheep by the barn, the duck on the pond. It is only given once that building is built (`needs`). Friends, and the chick, snail and bugs, stroll a little way by themselves every so often; they never go far from where he put them, and dragging one moves its home.
 - **Each small thing belongs to a page.** Flowers, rocks, bugs and decorations belong at Home; carrots, corn, pumpkins and sunflowers on Crops; most animal friends on Animals, and the duck on the Pond. A thing is only given once its page is open. (Something from an older save whose page is not open yet is kept at Home until it is.)
 
@@ -221,7 +230,7 @@ So that the buildings are not mistaken for scenery, they are drawn large, and ev
 - Small things he has not placed wait on a shelf along the bottom, eight at a time, oldest first. Each page's shelf shows only the things that belong on that page.
 - Tapping one makes it hop onto the page at a free spot. He can then drag it anywhere on that page. Dragging it back down onto the shelf puts it away.
 - Tapping a placed thing or the truck makes it wiggle.
-- Tapping the garage opens every paint and hat he owns, in two rows, with "none" first in each and the current one ringed. Tapping anywhere else closes it.
+- Tapping a door of the workshop opens what is behind it (see above). Tapping anywhere else closes it.
 - Things lower on the screen are drawn in front, so the farm has depth. Buildings stand along the back of their page; the garden and the pond lie flat in the field; the rain cloud is in the sky. The front right of every page is kept clear for the truck, and the two ends of the road for the arrows.
 - Every day ends at home: the sunset always leads to the home farm. A house button on the animals screen leads there at any other time, with a bouncing gift on it while something is waiting.
 - The farm holds up to 120 placed and waiting things. Past that, the oldest plain decoration makes room; one-offs are never dropped.
@@ -279,7 +288,13 @@ There is no learning on the home farm on purpose. It is where the rewards for le
 - `small` is the pool for ordinary days.
   - A plain entry (an id and an emoji) is a decoration that can repeat. Give repeatable ones an id starting with `small-`: only those are ever recycled when the farm is full.
   - `once: true` means it is given only one time.
-  - `type` is `friend` or `decoration` (placed on the farm; the default), `paint` (`value` is a `#rrggbb` color or `rainbow`) or `hat`. Paints and hats must be `once`.
+  - `type` is `friend` or `decoration` (placed on the farm; the default), or something worn, which must be `once`:
+    - `paint`: `value` is a `#rrggbb` color or `rainbow`.
+    - `hat`: an `emoji`.
+    - `wheels`: a `hub` colour, and optionally `tyre` and `tread` colours (a tread makes knobbly tyres), a `size` from 1 to 1.35, and an `emoji` hub cap.
+    - `horn`: an `emoji` for the panel and a `sound`, any of the names in `SOUND_NAMES` (`src/systems/sfx.js`).
+    - `flag`: an `emoji`.
+    - `trailer`: `value` names its drawing in `public/assets/art/`, drawn 140 by 240 in the same frame as the truck with its hitch at the left.
   - `needs` names a building he must own before this can be given.
   - `near` names the building it belongs beside: tapped off the shelf, it lands there.
   - `wanders: true` makes it stroll about by itself. Friends always do.
@@ -306,7 +321,8 @@ Picture words for the first-sounds game, which uses each word's first letter. `f
   mastery: { "count:3": { box: 2, seen: 4, correct: 3, lastSeen: 0 } },
   farm: {
     rewards: ["upgrade-tent", "friend-duck"],      // buildings and one-off cosmetics he owns
-    paint: null, hat: null,                        // what the truck and robot wear
+    paint: null, hat: null, wheels: null,          // what the truck and robot wear:
+    horn: null, flag: null, trailer: null,         //   one field for each kind (WEAR_TYPES in home.js)
     box: ["small-tulip", "small-tulip"],           // waiting on the shelf, oldest first
     placed: [{ item: "friend-duck", x: 470, y: 500, page: "pond" }],  // standing on the home farm; x and y are within the page
     log: [{ day: 1, id: "upgrade-tent" }]          // which day gave which reward, so a day can be taken back
