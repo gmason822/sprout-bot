@@ -6,7 +6,7 @@ import {
 } from '../systems/home.js';
 import { numberWord } from '../skills/count.js';
 import { PAGES, HOME_PAGE, pageOf, pageX, farmPages, neighbour, livesOn, directionTo } from '../systems/farmPages.js';
-import { drawHomeBackdrop, buildUpgrade, upgradeSpot, depthAt } from './homeUpgrades.js';
+import { drawHomeBackdrop, buildUpgrade, upgradeSpot, isSky, depthAt } from './homeUpgrades.js';
 import { makeTruck, makeGoButton, makeConfetti, emoji, tween, wait, popNumber, drawWheel, soundHorn, trailerPicture, TRAILER } from './ui.js';
 import { SIDE_COLOR } from './layout.js';
 
@@ -93,7 +93,8 @@ export class Home extends Phaser.Scene {
       this.audio.stop();
     });
 
-    drawHomeBackdrop(this);
+    // Every visit starts in daylight; night only falls if he asks the moon for it.
+    const backdrop = drawHomeBackdrop(this);
     // Empty ground counts as a tap too, so tapping away from the open wardrobe closes it.
     this.in.tappable(this.add.zone(640, 360, 1280, 720).setScrollFactor(0).setDepth(0.1), 'ground');
 
@@ -108,6 +109,8 @@ export class Home extends Phaser.Scene {
       // Counting aloud, for the hen's eggs: how far to count, and saying each number.
       countTop: () => countingTop(this.state.mastery),
       count: (n, object) => this.countAloud(n, object),
+      // The moon brings night down over the whole farm, and lifts it again.
+      night: (on) => backdrop.setNight(on),
     };
     const owned = ownedUpgrades(this.farm, content.rewards);
     const fresh = this.registry.get('justBuilt');
@@ -145,10 +148,12 @@ export class Home extends Phaser.Scene {
     const page = this.upgradePage.get(id) ?? HOME_PAGE;
     const upgrade = buildUpgrade(this, id, this.api, pageX(page));
     if (!upgrade) return null;
-    upgrade.page = page;
+    // Something in the sky is on no page: it is overhead on all of them.
+    upgrade.page = upgrade.sky ? null : page;
     // Most buildings are one thing to tap; a plot of beds is several.
     upgrade.hits = upgrade.parts.map(({ zone }, i) => {
       const hit = this.add.zone(zone.centerX, zone.centerY, zone.width, zone.height).setDepth(upgrade.depth);
+      if (upgrade.sky) hit.setScrollFactor(0);
       return this.in.tappable(hit, `up:${id}:${i}`);
     });
     this.upgrades.set(id, upgrade);
@@ -184,7 +189,9 @@ export class Home extends Phaser.Scene {
    */
   async construct(id, before) {
     this.in.lock();
-    const page = this.upgradePage.get(id) ?? HOME_PAGE;
+    // Something for the sky is built overhead, wherever he is.
+    const sky = isSky(id);
+    const page = sky ? this.page : this.upgradePage.get(id) ?? HOME_PAGE;
     const spot = upgradeSpot(id, pageX(page));
     const top = 590;
     await wait(this, 900);
@@ -227,7 +234,10 @@ export class Home extends Phaser.Scene {
     // Show what it does, so he knows it is a toy and not scenery.
     await upgrade.tap();
 
-    const finger = emoji(this, upgrade.zone.centerX, upgrade.zone.y - 6, '👇', 62).setDepth(top);
+    // Under it if it is at the top of the sky, where there is no room above.
+    const above = upgrade.zone.y > 90;
+    const finger = emoji(this, upgrade.zone.centerX, above ? upgrade.zone.y - 6 : upgrade.zone.bottom + 40, above ? '👇' : '👆', 62)
+      .setScrollFactor(sky ? 0 : 1).setDepth(top);
     this.tweens.add({ targets: finger, y: finger.y - 22, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.pointer = { id, finger };
     this.in.unlock();
@@ -235,7 +245,7 @@ export class Home extends Phaser.Scene {
 
   /** One building on this page, picked at random, gives a little hop: "tap me". */
   invite() {
-    const here = [...this.upgrades.values()].filter((upgrade) => upgrade.page === this.page);
+    const here = [...this.upgrades.values()].filter((upgrade) => upgrade.sky || upgrade.page === this.page);
     if (this.in.locked || this.wardrobe || here.length === 0) return;
     const upgrade = Phaser.Utils.Array.GetRandom(here);
     if (this.tweens.isTweening(upgrade.pivot)) return;

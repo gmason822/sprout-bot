@@ -15,6 +15,8 @@ import { emoji } from './ui.js';
 import { PAGES, PAGE_WIDTH } from '../systems/farmPages.js';
 
 export const HORIZON = 250;
+// Night is a dark wash over the whole farm, under the shelf and the buttons.
+export const NIGHT_DEPTH = 450;
 // The ground line the builders draw on, in their own coordinates.
 const BASE = 300;
 
@@ -732,6 +734,68 @@ function boat(scene, { sfx, add, put }) {
   };
 }
 
+// ---------- the sky: over every page ----------
+
+// The balloon is drawn around the middle of its envelope.
+function balloon(scene, { sfx, add, put }) {
+  const g = add.graphics();
+  g.lineStyle(3, 0x6b4423, 1).lineBetween(-24, 46, -13, 80).lineBetween(24, 46, 13, 80);
+  // Stripes: each narrower ellipse leaves a band of the last showing either side.
+  g.fillStyle(0xe53935, 1).fillEllipse(0, 0, 108, 120);
+  g.fillStyle(0xfacc15, 1).fillEllipse(0, 0, 74, 120);
+  g.fillStyle(0x22c55e, 1).fillEllipse(0, 0, 38, 120);
+  g.lineStyle(4, 0x8e1c1c, 1).strokeEllipse(0, 0, 108, 120);
+  g.fillStyle(0xb71c1c, 1).fillPoints([{ x: -26, y: 44 }, { x: 26, y: 44 }, { x: 15, y: 62 }, { x: -15, y: 62 }], true);
+  g.fillStyle(0xb9793f, 1).fillRoundedRect(-17, 78, 34, 26, 6);
+  g.lineStyle(4, 0x6b4423, 1).strokeRoundedRect(-17, 78, 34, 26, 6);
+  g.lineBetween(-17, 90, 17, 90);
+  const flame = put(0, 66, '🔥', 24).setScale(0);
+  // It bobs where it floats all the time; a flight moves the whole thing.
+  const bobbing = add.container(0, 0, [g, flame]);
+  scene.tweens.add({ targets: bobbing, y: 7, duration: 1900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+  const flight = add.container(0, 0, [bobbing]);
+  return {
+    zone: rect(-62, -66, 124, 176),
+    // The burner roars, it rises and sails off one side of the sky, and comes
+    // floating back in from the other.
+    tap: oneAtATime(async () => {
+      sfx.whoosh();
+      await tw(scene, { targets: flame, scale: 1.5, duration: 160, ease: 'Back.out' });
+      scene.tweens.add({ targets: flight, y: -34, duration: 900, ease: 'Sine.out' });
+      await tw(scene, { targets: flight, x: 700, duration: 2800, ease: 'Sine.in' });
+      flight.setX(-940);
+      sfx.whoosh();
+      scene.tweens.add({ targets: flight, y: 0, duration: 3000, ease: 'Sine.inOut' });
+      await tw(scene, { targets: flight, x: 0, duration: 3200, ease: 'Sine.out' });
+      await tw(scene, { targets: flame, scale: 0, duration: 200 });
+    }),
+  };
+}
+
+// The moon is a switch: tap it and night falls over the whole farm; tap it again
+// and it is day. It is drawn around its middle.
+function moon(scene, { sfx, add, night }) {
+  const g = add.graphics();
+  const draw = (lit) => {
+    g.clear();
+    if (lit) g.fillStyle(0xfff9c4, 0.3).fillCircle(0, 0, 64);
+    g.fillStyle(lit ? 0xfff59d : 0xf3f7fb, 1).fillCircle(0, 0, 44);
+    g.fillStyle(lit ? 0xeadf7e : 0xd5e1ec, 1).fillCircle(-15, -10, 10).fillCircle(13, 8, 8).fillCircle(-4, 20, 5);
+    g.lineStyle(4, lit ? 0xd4c65a : 0xa9bccd, 1).strokeCircle(0, 0, 44);
+  };
+  draw(false);
+  let dark = false;
+  return {
+    zone: rect(-64, -64, 128, 128),
+    tap: oneAtATime(async () => {
+      dark = !dark;
+      draw(dark);
+      sfx.chime();
+      await night?.(dark);
+    }),
+  };
+}
+
 // ---------- the yard: vehicles that drive off and do their job ----------
 
 // How big the vehicles' drawings are shown.
@@ -1152,7 +1216,7 @@ function raincloud(scene, { sfx, add, put, water }) {
 const UPGRADES = {
   tent, cabin, farmhouse, bighouse,
   fence, barn, silo, windmill, tree, garage, workshop, depot, coop, pigpen, stables,
-  dock, boat, tractor, digger, combine,
+  dock, boat, tractor, digger, combine, balloon, moon,
   pond, planter, garden, field, bigfield, well, beehive, scarecrow, raincloud,
 };
 
@@ -1184,7 +1248,8 @@ const PLACE = {
   barn: { anchor: [560, BASE], at: [975, 352], scale: 1.18 },
   pigpen: { anchor: [0, 0], at: [475, 474], scale: 1 },
   // Crops. The plot of beds lies flat in the field, under anything he places.
-  windmill: { anchor: [840, BASE], at: [270, 330], scale: 1.25 },
+  // The windmill stands a little in from the edge, so its sails clear the moon.
+  windmill: { anchor: [840, BASE], at: [295, 330], scale: 1.25 },
   scarecrow: { anchor: [806, 436], at: [560, 372], scale: 1.3 },
   beehive: { anchor: [1190, 446], at: [780, 366], scale: 1.4 },
   silo: { anchor: [717, BASE], at: [1010, 326], scale: 1.2 },
@@ -1201,6 +1266,12 @@ const PLACE = {
   pond: { anchor: [400, 512], at: [500, 432], scale: 1.75, depth: 0.9 },
   dock: { anchor: [0, 0], at: [345, 336], scale: 1 },
   boat: { anchor: [0, 0], at: [650, 452], scale: 1.4 },
+  // The sky. These are fixed to the screen (`sky`), so they are overhead on every
+  // page: `at` is a place on the screen, not on a page. The balloon keeps clear of
+  // everything tall on every page, and the moon is at the top left, because the top
+  // right is where the sun and the parent gate are. The moon stays bright at night.
+  balloon: { anchor: [0, 0], at: [780, 92], scale: 1, depth: 400, sky: true },
+  moon: { anchor: [0, 0], at: [112, 92], scale: 1, depth: NIGHT_DEPTH + 10, sky: true },
   // The yard. Each vehicle is placed by where its wheels stand when it is parked: the
   // digger and the combine with its wheat along the back, and the tractor in front,
   // with the whole field to plough.
@@ -1233,16 +1304,20 @@ function addInto(scene, layer) {
  * grown, shrunk or nudged as a unit. `parts` are its tap targets, each { zone, tap }:
  * most buildings have one, and a builder with several returns its own `parts`. `tap`
  * shows what the building does (its first part). `api` is { sfx, openWardrobe, water,
- * count, countTop } (see Home.js),
- * and `left` is where its page starts in the wide world.
+ * count, countTop, night } (see Home.js),
+ * and `left` is where its page starts in the wide world. Something in the sky is
+ * fixed to the screen instead: it comes back with `sky` set and belongs to no page.
  */
-export function buildUpgrade(scene, id, api, left = 0) {
+export function buildUpgrade(scene, id, api, pageLeft = 0) {
   const place = PLACE[id];
   const build = UPGRADES[id];
   if (!place || !build) return null;
+  const sky = Boolean(place.sky);
+  const left = sky ? 0 : pageLeft;
   const scale = place.scale ?? 1;
   const depth = place.depth ?? depthAt(place.at[1]);
   const pivot = scene.add.container(left + place.at[0], place.at[1]).setScale(scale).setDepth(depth);
+  if (sky) pivot.setScrollFactor(0, 0, true);
   const layer = scene.add.container(-place.anchor[0], -place.anchor[1]);
   pivot.add(layer);
   const put = (x, y, char, px) => {
@@ -1260,10 +1335,16 @@ export function buildUpgrade(scene, id, api, left = 0) {
   );
   const parts = (built.parts ?? [{ zone: built.zone, tap: built.tap }]).map((part) => ({ zone: toWorld(part.zone), tap: part.tap }));
   // A building is tapped in front of itself but behind anything he has placed.
-  return { id, pivot, zone: toWorld(built.zone), depth: depth + 0.5, scale, parts, tap: parts[0].tap, water: built.water };
+  return { id, pivot, zone: toWorld(built.zone), depth: depth + 0.5, scale, parts, tap: parts[0].tap, water: built.water, sky };
 }
 
-/** Where an upgrade stands: { x, y } of its foot. `left` is where its page starts. */
+/** Is this upgrade in the sky, fixed to the screen and over every page? */
+export const isSky = (id) => Boolean(PLACE[id]?.sky);
+
+/**
+ * Where an upgrade stands: { x, y } of its foot. `left` is where its page starts,
+ * or for something in the sky, where the view is.
+ */
 export function upgradeSpot(id, left = 0) {
   const place = PLACE[id];
   return place ? { x: left + place.at[0], y: place.at[1], scale: place.scale ?? 1 } : null;
@@ -1274,7 +1355,8 @@ export const ROAD = { top: 548, bottom: 602 };
 
 /**
  * The home farm with nothing on it yet: sky and sun, which stay put while the view
- * slides, and grass and the road, which run the whole width of the farm.
+ * slides, and grass and the road, which run the whole width of the farm. Returns
+ * { setNight }, which brings night down over all of it, or lifts it again.
  */
 export function drawHomeBackdrop(scene) {
   const { width, height } = scene.scale;
@@ -1282,8 +1364,31 @@ export function drawHomeBackdrop(scene) {
   const sky = scene.add.graphics().setDepth(0).setScrollFactor(0);
   sky.fillGradientStyle(0x6ebcf0, 0x6ebcf0, 0xcdeeff, 0xcdeeff, 1);
   sky.fillRect(0, 0, width, HORIZON + 60);
-  sky.fillStyle(0xfff3b0, 0.6).fillCircle(1160, 90, 78);
-  sky.fillStyle(0xffd94a, 1).fillCircle(1160, 90, 56);
+  const sun = scene.add.graphics().setDepth(0.05).setScrollFactor(0);
+  sun.fillStyle(0xfff3b0, 0.6).fillCircle(1160, 90, 78);
+  sun.fillStyle(0xffd94a, 1).fillCircle(1160, 90, 56);
+
+  // Night: a dark wash over the farm. The shelf and the buttons are in front of it,
+  // so they stay easy to see. The stars are in the sky itself, behind the hills and
+  // the buildings, and big enough to shine through the wash.
+  const dark = scene.add.rectangle(width / 2, height / 2, width, height, 0x0b1445).setScrollFactor(0).setDepth(NIGHT_DEPTH).setAlpha(0);
+  const stars = scene.add.graphics().setScrollFactor(0).setDepth(0.06).setAlpha(0);
+  stars.fillStyle(0xffffff, 1);
+  for (let i = 0; i < 46; i++) stars.fillCircle(30 + ((i * 197) % 1220), 12 + ((i * 89) % 228), 3 + (i % 3));
+  let twinkle = null;
+  const setNight = (on) => new Promise((resolve) => {
+    twinkle?.stop();
+    twinkle = null;
+    scene.tweens.add({ targets: sun, alpha: on ? 0 : 1, duration: 900 });
+    scene.tweens.add({ targets: dark, alpha: on ? 0.55 : 0, duration: 900 });
+    scene.tweens.add({
+      targets: stars, alpha: on ? 1 : 0, duration: 900,
+      onComplete: () => {
+        if (on) twinkle = scene.tweens.add({ targets: stars, alpha: 0.6, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+        resolve();
+      },
+    });
+  });
 
   // Clouds slide past more slowly than the ground, so driving feels like going somewhere.
   const drift = 0.35;
@@ -1314,4 +1419,5 @@ export function drawHomeBackdrop(scene) {
   road.fillStyle(0xd9b98a, 1).fillRect(0, ROAD.top + 5, world, ROAD.bottom - ROAD.top - 10);
   road.fillStyle(0xc7a474, 1);
   for (let x = 40, i = 0; x < world; x += 118, i++) road.fillEllipse(x, ROAD.top + 16 + (i % 3) * 11, 30, 9);
+  return { setNight };
 }

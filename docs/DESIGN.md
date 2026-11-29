@@ -36,7 +36,7 @@ Changing a setting saves it and restarts the game at the play button, so nothing
 
 **The logo is the one "go" button.** The robot with a sprout, on a yellow disc (`public/assets/art/logo.svg`), starts the game on the title screen and leads from the home farm back to the animals. It is also the app icon. Its yellow is kept well away from the orange that always means RIGHT.
 
-**The sky is the clock.** The sun crosses the sky as deliveries are made, and he watches it move on each time he comes back to the animals. The last request of the day is always asked at sunset, however long the parent has made the day, and the end of the day is night, with stars and a moon. The home farm is always in daylight: every visit there is a fresh morning. The rules are in `src/systems/sky.js` and the drawing in `src/scenes/farmBackdrop.js`.
+**The sky is the clock.** The sun crosses the sky as deliveries are made, and he watches it move on each time he comes back to the animals. The last request of the day is always asked at sunset, however long the parent has made the day, and the end of the day is night, with stars and a moon. The home farm starts every visit in daylight, a fresh morning; night comes there only when he taps its moon (see "The sky is over every page"). The rules are in `src/systems/sky.js` and the drawing in `src/scenes/farmBackdrop.js`.
 
 **Animals answer in their own voices.** Tapping an animal makes its noise: on the animals screen as he picks it, in a request before it repeats what it wants, and on the home farm for any friend he has placed. The noise is named by `"sound"` in `animals.json` and `rewards.json` (moo, cluck, oink, hoot, squeak, boing, quack, baa, bleat, woof, neigh, meow, crow, gobble, hum, peep, honk, and for the truck's horn toot and ahooga). They are real recordings, because a synthesized moo does not sound like a cow: short clips in `public/assets/audio/animals/`, cut from free-licence recordings by `tools/sounds/make.py` and credited in `CREDITS.md`. Two are still synthesized in `src/systems/sfx.js`, because they are effects rather than animal voices: the rabbit's springy hop and the mouse's squeak. A name the game does not know is reported at boot and the thing stays quiet.
 
@@ -189,23 +189,27 @@ So that the buildings are not mistaken for scenery, they are drawn large, and ev
 | 26 | Barn | Animals | The doors open and the cow comes out and moos. Her hay bale brings her out to eat |
 | 29 | Pond | Pond | A fish jumps and splashes |
 | 32 | Digger | Yard | Three scoops: a hole, a heap of earth, and then something it has dug up pops out |
-| 35 | Scarecrow | Crops | It wobbles and the crow flaps off, then sneaks back |
-| 38 | Cabin (replaces the tent) | Home | Lights go on or off, the door opens, the chimney smokes |
-| 41 | Corn field (replaces the patch) | Crops | Three beds: corn as well |
-| 44 | Stables | Animals | The half-doors swing and two horses neigh. Their bucket of apples brings them trotting out |
-| 47 | Dock | Pond | The frog leaps off the end, swims about and climbs back up |
-| 50 | Depot (replaces the workshop) | Home | A third door: trailers |
-| 53 | Windmill | Crops | The sails spin fast, then settle |
-| 56 | Combine harvester | Yard | It drives through the wheat, cutting it and leaving bales, and the wheat grows again |
-| 59 | Apple tree | Home | It shakes and apples drop and bounce |
-| 62 | Rain cloud | Crops | It rains on the beds, which all grow a step, then a rainbow comes out |
-| 65 | Boat | Pond | It sails across the pond, turns round and sails back |
-| 68 | Well | Home | The bucket goes down, splashes and comes up |
-| 71 | Silo | Crops | Grain pours out and two birds fly down for it |
-| 74 | Farmhouse (replaces the cabin, adds a path) | Home | Lights, door and chimney |
-| 77 | Big fields (replaces the corn field) | Crops | Four beds, with pumpkins, and wheat along the back |
-| 80 | Beehive | Crops | Bees fly out, loop around and come home |
-| 83 | Big farmhouse (replaces the farmhouse) | Home | Lights window by window, door, chimney, a flag |
+| 35 | Hot-air balloon | Sky | The burner roars, it sails off one side of the sky and floats back in from the other |
+| 38 | Scarecrow | Crops | It wobbles and the crow flaps off, then sneaks back |
+| 41 | Cabin (replaces the tent) | Home | Lights go on or off, the door opens, the chimney smokes |
+| 44 | Corn field (replaces the patch) | Crops | Three beds: corn as well |
+| 47 | Stables | Animals | The half-doors swing and two horses neigh. Their bucket of apples brings them trotting out |
+| 50 | Dock | Pond | The frog leaps off the end, swims about and climbs back up |
+| 53 | Depot (replaces the workshop) | Home | A third door: trailers |
+| 56 | Moon | Sky | Night falls over the whole farm, with stars. Tapped again, it is day |
+| 59 | Windmill | Crops | The sails spin fast, then settle |
+| 62 | Combine harvester | Yard | It drives through the wheat, cutting it and leaving bales, and the wheat grows again |
+| 65 | Apple tree | Home | It shakes and apples drop and bounce |
+| 68 | Rain cloud | Crops | It rains on the beds, which all grow a step, then a rainbow comes out |
+| 71 | Boat | Pond | It sails across the pond, turns round and sails back |
+| 74 | Well | Home | The bucket goes down, splashes and comes up |
+| 77 | Silo | Crops | Grain pours out and two birds fly down for it |
+| 80 | Farmhouse (replaces the cabin, adds a path) | Home | Lights, door and chimney |
+| 83 | Big fields (replaces the corn field) | Crops | Four beds, with pumpkins, and wheat along the back |
+| 86 | Beehive | Crops | Bees fly out, loop around and come home |
+| 89 | Big farmhouse (replaces the farmhouse) | Home | Lights window by window, door, chimney, a flag |
+
+**The sky is over every page.** The balloon and the moon are fixed to the screen, not to a page (`sky: true` in the `PLACE` table), so they are overhead wherever he drives. The moon, at the top left, is a switch: tapping it brings night down over the whole farm (a dark wash, with stars in the sky and the sun gone), and tapping it again brings the day back. The shelf, the arrows and the buttons stay bright at night. Night is not kept: every visit starts in daylight. The moon is at the top left because the top right belongs to the sun and the parent gate.
 
 **The yard is for vehicles.** The tractor, the digger and the combine harvester are parked there, each a drawing of its own, and each drives off and does its job when tapped: the tractor ploughs, the digger digs something up (a different thing each time), and the combine cuts its strip of wheat. Everything they do undoes itself afterwards, so each is always ready for another go.
 

@@ -89,13 +89,13 @@ The home farm was one screen with a line of buildings. It is becoming one wide p
 | Yard | Yard | tractor, digger, combine harvester |
 | Sky | every page | rain cloud, hot-air balloon, a moon that turns the farm to night and back |
 
-Built in phases, each one played with before the next:
+Built in six phases. All six are built; none has had its playtest yet:
 1. **The wide farm** (built, waiting for its playtest). Pages, the road, the blue and orange arrows, the house button, a shelf per page, and the 17 existing buildings moved to their pages on a schedule that takes turns. No new drawings.
 2. **Crops** (built, waiting for its playtest). The planter box grows into a vegetable patch, a corn field and big fields: one more bed and one more crop each time. A bed is one big tap target: water, grow, ripen, pick into the crate. The rain cloud waters every bed.
 3. **Animals** (built, waiting for its playtest). A pig pen and stables join the hen house and barn. Every pen has its own food, which brings its animals trotting over to eat. The hen's eggs roll out one by one while the voice counts them. Friends land beside their pens and stroll about.
 4. **Workshop and the truck** (built, waiting for its playtest). The garage grows into a workshop and then a depot, gaining a door each time: paint and hats, then wheels, horns and flags, then trailers. Sixteen new small rewards, all JSON only, plus three trailer drawings and two new horn sounds.
 5. **Pond and Yard** (built, waiting for its playtest). The pond is bigger and gains a dock with a frog and a boat that sails. A fifth page, the Yard, opens beyond Crops with a tractor that ploughs, a digger that digs something up and a combine that cuts wheat.
-6. **Sky.** A hot-air balloon, and a moon that brings night and stars.
+6. **Sky** (built, waiting for its playtest). A hot-air balloon that sails off and floats back, and a moon that brings night and stars over the whole farm. Both are overhead on every page.
 
 Noted for after that: robot parts and a robot lab; picked crops feeding the animals; trailers doing jobs on the Crops page; a market stall; an orchard; seasons; crops that keep growing between visits.
 
