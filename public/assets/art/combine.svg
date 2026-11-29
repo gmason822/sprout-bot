@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 220">
+  <!-- The combine harvester faces right. Its wheels stand on y = 210. -->
+  <!-- unloading pipe -->
+  <path d="M112 64 L38 28" stroke="#b28900" stroke-width="24" stroke-linecap="round"/>
+  <path d="M112 64 L38 28" stroke="#fdd835" stroke-width="15" stroke-linecap="round"/>
+  <!-- body -->
+  <path d="M38 152 V74 C38 64 46 56 56 56 H192 V152 Z" fill="#43a047" stroke="#1b5e20" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M56 92 H160 M56 112 H160 M56 132 H130" stroke="#1b5e20" stroke-width="4" stroke-linecap="round"/>
+  <!-- cab -->
+  <path d="M168 112 V52 C168 42 176 34 186 34 H224 C234 34 242 42 242 52 V112 Z" fill="#66bb6a" stroke="#1b5e20" stroke-width="5" stroke-linejoin="round"/>
+  <rect x="180" y="46" width="50" height="48" rx="8" fill="#d6f1ff" stroke="#1b5e20" stroke-width="5"/>
+  <!-- feeder, down to the header -->
+  <path d="M204 118 L262 146 V178 L204 152 Z" fill="#fdd835" stroke="#b28900" stroke-width="5" stroke-linejoin="round"/>
+  <!-- header: the reel that cuts -->
+  <rect x="246" y="150" width="50" height="48" rx="12" fill="#e53935" stroke="#8e1c1c" stroke-width="5"/>
+  <path d="M256 164 H286 M256 175 H286 M256 186 H286" stroke="#8e1c1c" stroke-width="4" stroke-linecap="round"/>
+  <!-- wheels -->
+  <circle cx="168" cy="168" r="40" fill="#263238" stroke="#111" stroke-width="5"/>
+  <circle cx="168" cy="168" r="18" fill="#fdd835" stroke="#b28900" stroke-width="4"/>
+  <circle cx="70" cy="184" r="24" fill="#263238" stroke="#111" stroke-width="5"/>
+  <circle cx="70" cy="184" r="10" fill="#fdd835" stroke="#b28900" stroke-width="4"/>
+</svg>

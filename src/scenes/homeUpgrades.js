@@ -650,9 +650,224 @@ function pond(scene, { sfx, add, put }) {
       await tw(scene, { targets: fish, y: y - 120, duration: 350, yoyo: true, ease: 'Quad.out' });
       fish.destroy();
       sfx.splash();
-      const ring = add.ellipse(x + 60, y, 20, 8).setStrokeStyle(4, 0xffffff, 0.9).setDepth(1.5);
-      await tw(scene, { targets: ring, scaleX: 6, scaleY: 6, alpha: 0, duration: 600 });
-      ring.destroy();
+      ripple(scene, add, x + 60, y);
+      await pause(scene, 600);
+    }),
+  };
+}
+
+/** A ring spreading on the water at (x, y). */
+function ripple(scene, add, x, y) {
+  const ring = add.ellipse(x, y, 20, 8).setStrokeStyle(4, 0xffffff, 0.9);
+  scene.tweens.add({ targets: ring, scaleX: 6, scaleY: 6, alpha: 0, duration: 600, onComplete: () => ring.destroy() });
+}
+
+// The dock is drawn from the top of its planks, on the bank, down into the water.
+function dock(scene, { sfx, add, put }) {
+  const g = add.graphics();
+  // Posts first, so the planks sit on them.
+  g.fillStyle(0x6b4423, 1);
+  for (const [x, y] of [[-34, 50], [34, 50], [-34, 104], [34, 104]]) g.fillRoundedRect(x - 6, y - 8, 12, 30, 4);
+  g.fillStyle(0xc98f4a, 1).fillRoundedRect(-40, -6, 80, 112, 6);
+  g.lineStyle(3, 0x8d5a2b, 1);
+  for (let y = 10; y < 104; y += 16) g.lineBetween(-40, y, 40, y);
+  g.lineStyle(4, 0x6b4423, 1).strokeRoundedRect(-40, -6, 80, 112, 6);
+  const seat = { x: 0, y: 78 };
+  const frog = put(seat.x, seat.y, '🐸', 44);
+  return {
+    zone: rect(-70, -20, 140, 150),
+    // The frog leaps off the end, swims about and climbs back up.
+    tap: oneAtATime(async () => {
+      const water = { x: 118, y: 124 };
+      sfx.boing();
+      scene.tweens.add({ targets: frog, x: water.x, duration: 460, ease: 'Sine.inOut' });
+      await tw(scene, { targets: frog, y: seat.y - 90, angle: 20, duration: 230, ease: 'Quad.out' });
+      await tw(scene, { targets: frog, y: water.y, scale: 0.4, duration: 230, ease: 'Quad.in' });
+      sfx.splash();
+      frog.setScale(0);
+      ripple(scene, add, water.x, water.y);
+      await pause(scene, 700);
+      // Up he comes, a little way off, and swims home.
+      frog.setPosition(water.x - 30, water.y + 8).setAngle(0);
+      ripple(scene, add, frog.x, frog.y);
+      await tw(scene, { targets: frog, scale: 0.8, duration: 200, ease: 'Back.out' });
+      await tw(scene, { targets: frog, x: seat.x + 10, y: seat.y + 40, duration: 900, ease: 'Sine.inOut' });
+      sfx.pop(3);
+      await tw(scene, { targets: frog, x: seat.x, y: seat.y, scale: 1, duration: 260, ease: 'Back.out' });
+    }),
+  };
+}
+
+// The boat is drawn around the middle of its hull, where it sits in the water.
+function boat(scene, { sfx, add, put }) {
+  const g = add.graphics();
+  g.lineStyle(5, 0x5b3a1e, 1).lineBetween(0, 2, 0, -86);
+  g.fillStyle(0xffffff, 1).fillTriangle(6, -80, 6, -8, 54, -8);
+  g.fillStyle(0xe53935, 1).fillTriangle(6, -44, 6, -8, 54, -8);
+  g.lineStyle(3, 0x90a4ae, 1).strokeTriangle(6, -80, 6, -8, 54, -8);
+  g.fillStyle(0xfacc15, 1).fillTriangle(0, -86, 0, -72, -22, -79);
+  g.fillStyle(0x8d5a2b, 1).fillPoints([{ x: -50, y: 0 }, { x: 50, y: 0 }, { x: 36, y: 24 }, { x: -36, y: 24 }], true);
+  g.lineStyle(4, 0x5b3a1e, 1).strokePoints([{ x: -50, y: 0 }, { x: 50, y: 0 }, { x: 36, y: 24 }, { x: -36, y: 24 }], true);
+  g.fillStyle(0xc98f4a, 1).fillRect(-44, 4, 88, 6);
+  const hull = add.container(0, 0, [g]);
+  // It rocks gently at its mooring all the time.
+  scene.tweens.add({ targets: hull, angle: { from: -3, to: 3 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+  const sail = async (x, duration) => {
+    const wake = scene.time.addEvent({ delay: 260, loop: true, callback: () => ripple(scene, add, hull.x, 22) });
+    await tw(scene, { targets: hull, x, duration, ease: 'Sine.inOut' });
+    wake.remove();
+  };
+  return {
+    zone: rect(-76, -92, 152, 124),
+    // It sails across the pond, turns round and sails back.
+    tap: oneAtATime(async () => {
+      sfx.whoosh();
+      hull.setScale(-1, 1);
+      await sail(-150, 2600);
+      await pause(scene, 300);
+      sfx.splash();
+      hull.setScale(1, 1);
+      await sail(0, 2600);
+    }),
+  };
+}
+
+// ---------- the yard: vehicles that drive off and do their job ----------
+
+// How big the vehicles' drawings are shown.
+const VEHICLE = 0.85;
+
+/** A vehicle's picture, standing with its wheels on the builder's y = 0. `ground` is where its wheels are in the drawing. */
+function vehicle(add, x, art, [width, height], ground) {
+  return add.image(x, -(ground - height / 2) * VEHICLE, art).setDisplaySize(width * VEHICLE, height * VEHICLE);
+}
+
+function tractor(scene, { sfx, add, put }) {
+  const reach = 440;
+  // The furrow it ploughs, and what comes up in it. Drawn first, under its wheels.
+  const furrow = add.rectangle(40, -8, reach, 16, 0x6b4423).setOrigin(0, 0.5).setScale(0, 1);
+  const sprouts = Array.from({ length: 6 }, (_, i) => put(80 + i * 72, -26, '🌱', 38).setScale(0));
+  const body = vehicle(add, 0, 'tractor', [240, 200], 191);
+  return {
+    zone: rect(-102, -170, 204, 176),
+    // It ploughs a furrow across the field, seeds come up behind it, and it backs home.
+    tap: oneAtATime(async () => {
+      sfx.engine(2.2);
+      scene.tweens.add({ targets: furrow, scaleX: 1, duration: 2200, ease: 'Sine.inOut' });
+      const rattle = scene.tweens.add({ targets: body, angle: { from: -1.5, to: 1.5 }, duration: 110, yoyo: true, repeat: -1 });
+      await tw(scene, { targets: body, x: reach, duration: 2200, ease: 'Sine.inOut' });
+      for (const [i, sprout] of sprouts.entries()) {
+        sfx.pop(i + 1);
+        await tw(scene, { targets: sprout, scale: 1, duration: 160, ease: 'Back.out' });
+      }
+      sfx.beepBoop();
+      sfx.engine(1.8);
+      await tw(scene, { targets: body, x: 0, duration: 1900, ease: 'Sine.inOut' });
+      rattle.stop();
+      body.setAngle(0);
+      await pause(scene, 2200);
+      // The field is smoothed over, ready to be ploughed again.
+      await Promise.all([furrow, ...sprouts].map((thing) => tw(scene, { targets: thing, alpha: 0, duration: 500 })));
+      furrow.setScale(0, 1).setAlpha(1);
+      sprouts.forEach((sprout) => sprout.setScale(0).setAlpha(1));
+    }),
+  };
+}
+
+// What the digger might turn up.
+const BURIED = ['🦴', '💎', '🥔', '🪱', '👢', '🪙', '🥕'];
+
+function digger(scene, { sfx, add, put }) {
+  const spot = { x: 150, y: 12 };   // where it digs
+  const heap = { x: 222, y: 14 };   // where the earth goes
+  const hole = add.ellipse(spot.x, spot.y, 76, 26, 0x3b2414).setScale(0);
+  const mound = add.ellipse(heap.x, heap.y, 80, 56, 0x8d5a2b).setOrigin(0.5, 1).setScale(0);
+  const body = vehicle(add, 0, 'digger', [200, 180], 176);
+  // The arm is one stiff piece that swings on the body: boom, stick and bucket.
+  const joint = { x: (150 - 100) * VEHICLE, y: body.y + (70 - 90) * VEHICLE };
+  const arm = add.graphics();
+  arm.lineStyle(16, 0x8d6e00, 1).lineBetween(0, 0, 62, -58).lineBetween(62, -58, 104, 14);
+  arm.lineStyle(10, 0xfbc02d, 1).lineBetween(0, 0, 62, -58).lineBetween(62, -58, 104, 14);
+  arm.fillStyle(0x455a64, 1).fillCircle(62, -58, 9);
+  arm.fillStyle(0x546e7a, 1).fillPoints([{ x: 88, y: 10 }, { x: 122, y: 10 }, { x: 116, y: 40 }, { x: 96, y: 44 }, { x: 84, y: 30 }], true);
+  arm.lineStyle(4, 0x263238, 1).strokePoints([{ x: 88, y: 10 }, { x: 122, y: 10 }, { x: 116, y: 40 }, { x: 96, y: 44 }, { x: 84, y: 30 }], true);
+  const swing = add.container(joint.x, joint.y, [arm]).setAngle(-18);
+  return {
+    zone: rect(-90, -158, 230, 168),
+    // Three scoops: the hole gets deeper and the heap higher. Then something it has
+    // dug up pops out, and the earth goes back.
+    tap: oneAtATime(async () => {
+      for (let scoop = 1; scoop <= 3; scoop++) {
+        sfx.engine(0.35);
+        await tw(scene, { targets: swing, angle: 26, duration: 380, ease: 'Sine.in' });
+        sfx.thud();
+        scene.tweens.add({ targets: hole, scale: scoop / 3, duration: 200 });
+        // Earth flies from the bucket to the heap.
+        for (let i = 0; i < 5; i++) {
+          const clod = add.circle(spot.x - 10 + i * 5, spot.y - 6, 6, 0x8d5a2b);
+          scene.tweens.add({ targets: clod, x: heap.x - 16 + i * 8, duration: 420, delay: i * 40, ease: 'Sine.inOut' });
+          scene.tweens.add({ targets: clod, y: spot.y - 80, duration: 210, delay: i * 40, yoyo: true, ease: 'Quad.out', onComplete: () => clod.destroy() });
+        }
+        await tw(scene, { targets: swing, angle: -18, duration: 420, ease: 'Sine.out' });
+        scene.tweens.add({ targets: mound, scale: scoop / 3, duration: 200, ease: 'Back.out' });
+      }
+      const find = put(spot.x, spot.y - 6, BURIED[Math.floor(Math.random() * BURIED.length)], 50).setScale(0);
+      sfx.chime();
+      await tw(scene, { targets: find, y: spot.y - 74, scale: 1, duration: 360, ease: 'Back.out' });
+      await tw(scene, { targets: find, angle: { from: -12, to: 12 }, duration: 110, yoyo: true, repeat: 3 });
+      await pause(scene, 900);
+      await Promise.all([find, hole, mound].map((thing) => tw(scene, { targets: thing, scale: 0, duration: 400, ease: 'Quad.in' })));
+      find.destroy();
+    }),
+  };
+}
+
+function combine(scene, { sfx, add, put }) {
+  const first = 150;   // the first tuft of wheat, measured from where the combine parks
+  const step = 50;
+  const tufts = 8;
+  // Stubble, where the wheat stands.
+  const g = add.graphics();
+  g.fillStyle(0xd9a93a, 1).fillRoundedRect(first - 34, -22, (tufts - 1) * step + 68, 26, 12);
+  const wheat = Array.from({ length: tufts }, (_, i) => put(first + i * step, -34, '🌾', 50));
+  const bales = [2, 5].map((i) => add.image(first + i * step, -24, 'haybale').setDisplaySize(58, 58).setScale(0));
+  const baleScale = 58 / 420;
+  const body = vehicle(add, 0, 'combine', [300, 220], 210);
+  const reach = first + (tufts - 1) * step - 60;
+  // The header is at the front; a tuft is cut as the header reaches it.
+  const header = 118;
+  return {
+    zone: rect(-128, -188, 256, 194),
+    // It drives through the wheat, cutting it and leaving bales behind, comes back,
+    // and the wheat grows again.
+    tap: oneAtATime(async () => {
+      sfx.engine(3);
+      const rattle = scene.tweens.add({ targets: body, angle: { from: -1, to: 1 }, duration: 110, yoyo: true, repeat: -1 });
+      const cut = new Set();
+      const mow = scene.time.addEvent({
+        delay: 60, loop: true, callback: () => wheat.forEach((tuft, i) => {
+          if (cut.has(i) || body.x + header < tuft.x) return;
+          cut.add(i);
+          sfx.rustle();
+          scene.tweens.add({ targets: tuft, scale: 0, duration: 140 });
+        }),
+      });
+      await tw(scene, { targets: body, x: reach, duration: 3000, ease: 'Sine.inOut' });
+      mow.remove();
+      for (const [i, bale] of bales.entries()) {
+        sfx.pop(i + 3);
+        await tw(scene, { targets: bale, scale: baleScale, duration: 220, ease: 'Back.out' });
+      }
+      await pause(scene, 500);
+      sfx.engine(2.2);
+      body.setFlipX(true);
+      await tw(scene, { targets: body, x: 0, duration: 2300, ease: 'Sine.inOut' });
+      body.setFlipX(false);
+      rattle.stop();
+      body.setAngle(0);
+      await pause(scene, 1200);
+      await Promise.all(bales.map((bale) => tw(scene, { targets: bale, scale: 0, duration: 300 })));
+      for (const tuft of wheat) await tw(scene, { targets: tuft, scale: 1, duration: 130, ease: 'Back.out' });
     }),
   };
 }
@@ -937,6 +1152,7 @@ function raincloud(scene, { sfx, add, put, water }) {
 const UPGRADES = {
   tent, cabin, farmhouse, bighouse,
   fence, barn, silo, windmill, tree, garage, workshop, depot, coop, pigpen, stables,
+  dock, boat, tractor, digger, combine,
   pond, planter, garden, field, bigfield, well, beehive, scarecrow, raincloud,
 };
 
@@ -980,8 +1196,17 @@ const PLACE = {
   bigfield: { anchor: [0, 0], at: [480, 467], scale: 1, depth: 0.9 },
   // In the sky over the beds, behind the hills, so the rainbow's feet are hidden.
   raincloud: { anchor: [560, 86], at: [520, 56], scale: 1, depth: 0.3 },
-  // The pond fills most of its page, and lies flat too.
-  pond: { anchor: [400, 512], at: [520, 450], scale: 1.5, depth: 0.9 },
+  // The pond fills most of its page, and lies flat too. The dock runs out from its
+  // far bank and the boat is moored on the water.
+  pond: { anchor: [400, 512], at: [500, 432], scale: 1.75, depth: 0.9 },
+  dock: { anchor: [0, 0], at: [345, 336], scale: 1 },
+  boat: { anchor: [0, 0], at: [650, 452], scale: 1.4 },
+  // The yard. Each vehicle is placed by where its wheels stand when it is parked: the
+  // digger and the combine with its wheat along the back, and the tractor in front,
+  // with the whole field to plough.
+  digger: { anchor: [0, 0], at: [250, 376], scale: 1 },
+  combine: { anchor: [0, 0], at: [600, 376], scale: 1 },
+  tractor: { anchor: [0, 0], at: [255, 545], scale: 1 },
 };
 
 export const UPGRADE_IDS = Object.keys(UPGRADES).filter((id) => PLACE[id]);

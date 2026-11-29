@@ -181,26 +181,33 @@ So that the buildings are not mistaken for scenery, they are drawn large, and ev
 | 3 | Planter box (the first crops) | Crops | One bed to water, grow, ripen and pick |
 | 5 | Hen house | Animals | A hen lays eggs, counted aloud, and they hatch. Its feeder brings two hens out to peck |
 | 8 | Garage (the first workshop) | Home | The door rolls up and his paints and hats come out to choose from |
-| 11 | Vegetable patch (replaces the planter) | Crops | Two beds: carrots and tomatoes |
-| 14 | Pig pen | Animals | The mud: the pigs roll until they are brown. The trough: they eat |
-| 17 | Fence and gate | Home | The gate swings open or shut |
+| 11 | Tractor | Yard | It ploughs a furrow across the field, seeds come up behind it, and it backs home |
+| 14 | Vegetable patch (replaces the planter) | Crops | Two beds: carrots and tomatoes |
+| 17 | Pig pen | Animals | The mud: the pigs roll until they are brown. The trough: they eat |
 | 20 | Workshop (replaces the garage) | Home | A second door: wheels, horns and flags |
-| 23 | Barn | Animals | The doors open and the cow comes out and moos. Her hay bale brings her out to eat |
-| 26 | Scarecrow | Crops | It wobbles and the crow flaps off, then sneaks back |
+| 23 | Fence and gate | Home | The gate swings open or shut |
+| 26 | Barn | Animals | The doors open and the cow comes out and moos. Her hay bale brings her out to eat |
 | 29 | Pond | Pond | A fish jumps and splashes |
-| 32 | Cabin (replaces the tent) | Home | Lights go on or off, the door opens, the chimney smokes |
-| 35 | Corn field (replaces the patch) | Crops | Three beds: corn as well |
-| 38 | Stables | Animals | The half-doors swing and two horses neigh. Their bucket of apples brings them trotting out |
-| 41 | Depot (replaces the workshop) | Home | A third door: trailers |
-| 44 | Windmill | Crops | The sails spin fast, then settle |
-| 47 | Apple tree | Home | It shakes and apples drop and bounce |
-| 50 | Rain cloud | Crops | It rains on the beds, which all grow a step, then a rainbow comes out |
-| 53 | Well | Home | The bucket goes down, splashes and comes up |
-| 56 | Silo | Crops | Grain pours out and two birds fly down for it |
-| 59 | Farmhouse (replaces the cabin, adds a path) | Home | Lights, door and chimney |
-| 62 | Big fields (replaces the corn field) | Crops | Four beds, with pumpkins, and wheat along the back |
-| 65 | Beehive | Crops | Bees fly out, loop around and come home |
-| 68 | Big farmhouse (replaces the farmhouse) | Home | Lights window by window, door, chimney, a flag |
+| 32 | Digger | Yard | Three scoops: a hole, a heap of earth, and then something it has dug up pops out |
+| 35 | Scarecrow | Crops | It wobbles and the crow flaps off, then sneaks back |
+| 38 | Cabin (replaces the tent) | Home | Lights go on or off, the door opens, the chimney smokes |
+| 41 | Corn field (replaces the patch) | Crops | Three beds: corn as well |
+| 44 | Stables | Animals | The half-doors swing and two horses neigh. Their bucket of apples brings them trotting out |
+| 47 | Dock | Pond | The frog leaps off the end, swims about and climbs back up |
+| 50 | Depot (replaces the workshop) | Home | A third door: trailers |
+| 53 | Windmill | Crops | The sails spin fast, then settle |
+| 56 | Combine harvester | Yard | It drives through the wheat, cutting it and leaving bales, and the wheat grows again |
+| 59 | Apple tree | Home | It shakes and apples drop and bounce |
+| 62 | Rain cloud | Crops | It rains on the beds, which all grow a step, then a rainbow comes out |
+| 65 | Boat | Pond | It sails across the pond, turns round and sails back |
+| 68 | Well | Home | The bucket goes down, splashes and comes up |
+| 71 | Silo | Crops | Grain pours out and two birds fly down for it |
+| 74 | Farmhouse (replaces the cabin, adds a path) | Home | Lights, door and chimney |
+| 77 | Big fields (replaces the corn field) | Crops | Four beds, with pumpkins, and wheat along the back |
+| 80 | Beehive | Crops | Bees fly out, loop around and come home |
+| 83 | Big farmhouse (replaces the farmhouse) | Home | Lights window by window, door, chimney, a flag |
+
+**The yard is for vehicles.** The tractor, the digger and the combine harvester are parked there, each a drawing of its own, and each drives off and does its job when tapped: the tractor ploughs, the digger digs something up (a different thing each time), and the combine cuts its strip of wheat. Everything they do undoes itself afterwards, so each is always ready for another go.
 
 **The workshop is where the truck is dressed.** It grows in three stages, and each adds a roller door with a sign over it. Tapping a door rolls it up and opens a small panel of what is behind it, a row for each kind, with "none" first and the one he is wearing ringed:
 - 🎨 **paint and hats** (from the garage on);

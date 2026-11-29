@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200">
+  <!-- The tractor faces right. Its wheels stand on y = 191. -->
+  <!-- exhaust -->
+  <rect x="174" y="38" width="13" height="56" rx="4" fill="#546e7a" stroke="#263238" stroke-width="4"/>
+  <rect x="170" y="32" width="21" height="10" rx="4" fill="#37474f" stroke="#263238" stroke-width="3"/>
+  <!-- cab -->
+  <path d="M50 112 V40 C50 32 56 26 64 26 H120 C128 26 134 32 134 40 V112 Z" fill="#e53935" stroke="#8e1c1c" stroke-width="5" stroke-linejoin="round"/>
+  <rect x="62" y="38" width="60" height="46" rx="8" fill="#d6f1ff" stroke="#8e1c1c" stroke-width="5"/>
+  <!-- hood -->
+  <path d="M124 88 H206 C215 88 222 95 222 104 V142 H124 Z" fill="#ef5350" stroke="#8e1c1c" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M152 102 H204 M152 116 H204" stroke="#8e1c1c" stroke-width="4" stroke-linecap="round"/>
+  <!-- headlight -->
+  <rect x="214" y="106" width="13" height="19" rx="5" fill="#ffeb3b" stroke="#b28900" stroke-width="3"/>
+  <!-- chassis -->
+  <rect x="44" y="136" width="174" height="18" rx="7" fill="#37474f" stroke="#1c262b" stroke-width="4"/>
+  <!-- big back wheel, with its mudguard -->
+  <path d="M18 132 C22 92 58 74 80 74 C104 74 138 92 142 132" fill="none" stroke="#8e1c1c" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="80" cy="138" r="50" fill="#263238" stroke="#111" stroke-width="5"/>
+  <circle cx="80" cy="138" r="23" fill="#fdd835" stroke="#b28900" stroke-width="4"/>
+  <circle cx="80" cy="138" r="6" fill="#b28900"/>
+  <!-- small front wheel -->
+  <circle cx="190" cy="162" r="27" fill="#263238" stroke="#111" stroke-width="5"/>
+  <circle cx="190" cy="162" r="12" fill="#fdd835" stroke="#b28900" stroke-width="4"/>
+</svg>

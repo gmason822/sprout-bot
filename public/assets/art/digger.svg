@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 180">
+  <!-- The digger faces right. Its tracks stand on y = 176. Its arm is not in this
+       drawing: the game draws it, so that it can move. It joins on at (150, 70). -->
+  <!-- tracks -->
+  <rect x="14" y="128" width="172" height="46" rx="23" fill="#263238" stroke="#111" stroke-width="5"/>
+  <g fill="#78909c" stroke="#111" stroke-width="3">
+    <circle cx="40" cy="151" r="12"/>
+    <circle cx="100" cy="151" r="12"/>
+    <circle cx="160" cy="151" r="12"/>
+  </g>
+  <!-- turntable -->
+  <rect x="58" y="114" width="84" height="18" rx="6" fill="#455a64" stroke="#1c262b" stroke-width="4"/>
+  <!-- cab -->
+  <path d="M88 62 V30 C88 22 94 16 102 16 H144 C152 16 158 22 158 30 V62 Z" fill="#fdd835" stroke="#8d6e00" stroke-width="5" stroke-linejoin="round"/>
+  <rect x="100" y="26" width="46" height="32" rx="7" fill="#d6f1ff" stroke="#8d6e00" stroke-width="5"/>
+  <!-- body -->
+  <path d="M28 118 V70 C28 62 34 56 42 56 H152 C160 56 166 62 166 70 V118 Z" fill="#fbc02d" stroke="#8d6e00" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M42 72 H80 M42 86 H80 M42 100 H80" stroke="#8d6e00" stroke-width="4" stroke-linecap="round"/>
+  <!-- where the arm joins on -->
+  <circle cx="150" cy="70" r="13" fill="#455a64" stroke="#1c262b" stroke-width="4"/>
+</svg>

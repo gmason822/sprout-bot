@@ -20,6 +20,7 @@ const ART = {
   apple: [300, 300], carrot: [300, 300], egg: [300, 300], pumpkin: [300, 300], strawberry: [300, 300], tomato: [300, 300],
   crate: [420, 420], barrel: [420, 420], haybale: [420, 420], flowerpot: [420, 420],
   'trailer-hay': [280, 480], 'trailer-tank': [280, 480], 'trailer-plough': [280, 480],
+  tractor: [480, 400], digger: [400, 360], combine: [600, 440],
   'shape-circle': [420, 420], 'shape-square': [420, 420], 'shape-triangle': [420, 420], 'shape-star': [420, 420],
   'shape-heart': [420, 420], 'shape-rectangle': [420, 420], 'shape-oval': [420, 420], 'shape-diamond': [420, 420],
 };
