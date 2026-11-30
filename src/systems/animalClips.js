@@ -10,4 +10,9 @@ export const ANIMAL_CLIPS = {
   neigh: 1.81,
   baa: 1.1,
   quack: 1.5,
+  hoot: 1.95,
+  bleat: 0.76,
+  crow: 1.98,
+  gobble: 0.64,
+  peep: 0.94,
 };

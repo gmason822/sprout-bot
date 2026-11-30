@@ -44,7 +44,9 @@ To add or change one:
 3. Add a line to `tools/sounds/recipes.json`, run `make.py` again without `--look`, and name the noise with `"sound"` in `content/animals.json` or `content/rewards.json`.
 4. Credit the recording in `CREDITS.md`.
 
-Still without a recording, and so quiet: owl, goat, rooster, turkey, llama and chick. Wikimedia limits how fast files can be fetched by a script, which is why the first batch stopped at six. The rabbit's hop and the mouse's squeak are synthesized.
+Still without a recording, and so quiet: the llama. Wikimedia Commons has no llama recording, only people saying the word. The rabbit's hop and the mouse's squeak are synthesized.
+
+Two things learned while fetching: Wikimedia refuses scripts that hurry, so fetch one file at a time about 100 seconds apart and stop at the first refusal (the Commons API gives each file's address, licence and author); and `make.py` leaves a clip alone if its source recording is not in the folder, so adding one noise does not mean fetching every old recording again. A recipe names its source by its path in the folder, such as `owl/owl.oga`.
 
 ## How a line is chosen at play time
 1. Hand-recorded clips for that line, if every one of them exists (the files described at the end of this page).

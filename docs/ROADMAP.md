@@ -2,6 +2,17 @@
 
 Each milestone ends with something playable. **Playtest with him after every milestone** and adjust before moving on.
 
+## Where things stand (30 November 2026)
+Everything below is built and published (v44) unless it says otherwise. Nothing has had a real playtest with him yet.
+
+Open, roughly in order of usefulness:
+1. **Play it on the Samsung.** Unchecked there: tap sizes on the wide farm (arrows, crop beds, pen food, workshop doors, the Yard's field and station), every sound (egg counting, horns, engines, the new animal noises), and whether the installed app updates itself.
+2. **Record the letter sounds** in the parent area's Audio tab. Recording with a real microphone has never been tried; only adding audio from a file has been tested.
+3. **Moving recordings and progress to another phone** (export and import): decided, not built. See "The parent area" below.
+4. **More games:** the table under "Game ideas to come back to". Each joins an existing animal's family.
+5. **Farm ideas noted for later:** robot parts and a robot lab, crops feeding the animals, trailers doing jobs, a market stall, seasons. See "A farm in sections".
+6. **The llama is still quiet:** no free recording was found.
+
 ## Milestone 0 — Redesign (done)
 - Design, brief, audio list and content files rewritten around the helper-robot loop.
 
@@ -142,7 +153,7 @@ Each fits the existing loop (an animal asks, he taps one thing, the truck delive
 
 Also still open:
 - **Animals now own families of games** (see "Which animals are offered" in `docs/DESIGN.md`), so each idea above joins an existing animal's family rather than needing a new animal.
-- **More animal recordings:** owl, goat, rooster, turkey, llama and chick are still quiet.
+- **More animal recordings:** the owl, goat, rooster, turkey and chick have recordings now. The llama is still quiet: no free recording was found. The owl's hoot has joined "Who says that?".
 
 ## Ideas for later
 - More animals and places (orchard, pond, pumpkin patch).

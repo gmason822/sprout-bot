@@ -8,10 +8,15 @@ each, evens out the loudness, and writes public/assets/audio/animals/<name>.mp3 
 src/systems/animalClips.js. With --look it only prints a picture of each source's
 loudness over time, for choosing where to cut.
 
+A recipe names its source by its path inside the folder ("owl/owl.oga"). A clip whose
+sources are not in the folder is left exactly as it is, so new noises can be added
+without fetching every old recording again.
+
 Needs gst-launch-1.0 (to decode Ogg and WAV) and the voice tool's Python environment
 (numpy and lameenc).
 """
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -29,6 +34,7 @@ look = "--look" in sys.argv
 #   ("event", longest gap inside one noise in s, longest it may be in s)
 #       the loudest single noise in the recording
 #   ("span", start, end)   exactly these seconds
+# A third value is a boost, for a recording that comes out too quiet (3 is a lot).
 RECIPES = json.loads((Path(__file__).parent / "recipes.json").read_text())
 
 
@@ -81,12 +87,18 @@ def cut(samples, how):
     return samples[a:b]
 
 
-def finish(samples):
+def finish(samples, boost=1.0):
     samples = samples.copy()
     fade_in, fade_out = int(0.008 * RATE), min(len(samples) // 3, int(0.07 * RATE))
     samples[:fade_in] *= np.linspace(0, 1, fade_in)
     samples[-fade_out:] *= np.linspace(1, 0, fade_out)
-    return samples * (0.85 / (np.max(np.abs(samples)) or 1.0))
+    samples = samples / (np.max(np.abs(samples)) or 1.0)
+    # A noise with one sharp peak and little else is quiet at full level. A boost
+    # lifts the body of it and rounds the peak off, instead of letting it clip.
+    if boost > 1:
+        # A little lower than the rest: rounded-off sound overshoots when it is made into MP3.
+        return np.tanh(samples * boost) / np.tanh(boost) * 0.76
+    return samples * 0.85
 
 
 def sketch(samples, ms=100):
@@ -105,22 +117,33 @@ def to_mp3(samples):
 
 
 if look:
-    for path in sorted(p for p in src_dir.iterdir() if p.suffix != ".json"):
+    for path in sorted(p for p in src_dir.rglob("*") if p.is_file() and p.suffix != ".json"):
         samples = decode(path)
         spans = events(samples, 0.25)
-        print(f"{path.name}  {len(samples) / RATE:.1f}s  events: " + " ".join(f"{a / RATE:.2f}-{b / RATE:.2f}" for a, b in spans[:14]))
+        print(f"{path.relative_to(src_dir)}  {len(samples) / RATE:.1f}s  events: " + " ".join(f"{a / RATE:.2f}-{b / RATE:.2f}" for a, b in spans[:14]))
         print("   " + sketch(samples)[:260])
     sys.exit(0)
 
 out_dir = repo / "public/assets/audio/animals"
 out_dir.mkdir(parents=True, exist_ok=True)
+clips_js = repo / "src/systems/animalClips.js"
+# How long the clips already made are, for those that are kept as they are.
+known = {name: float(seconds) for name, seconds in re.findall(r"^\s+(\w+): ([\d.]+),", clips_js.read_text(), re.M)} if clips_js.exists() else {}
 lengths = {}
 for name, parts in RECIPES.items():
+    if not all((src_dir / part[0]).exists() for part in parts):
+        # Its recordings are not here: keep the clip that was made from them before.
+        if (out_dir / f"{name}.mp3").exists() and name in known:
+            lengths[name] = known[name]
+            print(f"{name:7} {lengths[name]:.2f}s  kept as it is")
+        else:
+            print(f"{name:7} skipped: its source recording is not in {src_dir}")
+        continue
     pieces = []
-    for i, (source, how) in enumerate(parts):
+    for i, (source, how, *more) in enumerate(parts):
         if i:
             pieces.append(np.zeros(int(0.13 * RATE), dtype=np.float32))
-        pieces.append(finish(cut(decode(src_dir / source), how)))
+        pieces.append(finish(cut(decode(src_dir / source), how), *more))
     samples = np.concatenate(pieces)
     (out_dir / f"{name}.mp3").write_bytes(to_mp3(samples))
     lengths[name] = round(len(samples) / RATE, 2)
@@ -130,7 +153,7 @@ for stale in out_dir.glob("*.mp3"):
         stale.unlink()
 
 table = "\n".join(f"  {name}: {seconds}," for name, seconds in lengths.items())
-(repo / "src/systems/animalClips.js").write_text(
+clips_js.write_text(
     "// The recorded animal noises in public/assets/audio/animals/, and how long each lasts\n"
     "// in seconds. Written by tools/sounds/make.py; do not edit by hand.\n\n"
     f"export const ANIMAL_CLIPS = {{\n{table}\n}};\n"

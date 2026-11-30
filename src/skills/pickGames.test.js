@@ -156,7 +156,9 @@ describe('who says that?', () => {
         const animal = content.animals.find((a) => a.id === choice.id);
         expect(choice.art).toBe(animal.id);
         expect(choice.cue).toBe(animal.sound);
-        expect(choice.wrong.tts).toBe(`That's a ${animal.name.toLowerCase()}.`);
+        // "a cow", but "an owl".
+        const name = animal.name.toLowerCase();
+        expect(choice.wrong.tts).toBe(`That's ${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}.`);
       }
       // The bubble gives nothing away.
       expect(request.bubble).toEqual({ emoji: '🔊' });

@@ -5,7 +5,7 @@
     { "id": "hen",    "name": "Hen",    "skills": ["count"],      "emoji": "🐔", "sound": "cluck" },
     { "id": "cow",    "name": "Cow",    "skills": ["letters"],    "emoji": "🐮", "sound": "moo" },
     { "id": "pig",    "name": "Pig",    "skills": ["leftright"],  "emoji": "🐷", "sound": "oink" },
-    { "id": "owl",    "name": "Owl",    "skills": ["numbers"],    "emoji": "🦉" },
+    { "id": "owl",    "name": "Owl",    "skills": ["numbers"],    "emoji": "🦉", "sound": "hoot" },
     { "id": "rabbit", "name": "Rabbit", "skills": ["firstsound"], "emoji": "🐰", "sound": "boing" },
     { "id": "mouse",  "name": "Mouse",  "skills": ["shapes"],     "emoji": "🐭", "sound": "squeak" },
     { "id": "sheep",  "name": "Sheep",  "skills": ["colours"],    "emoji": "🐑", "sound": "baa" },

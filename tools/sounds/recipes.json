@@ -6,5 +6,10 @@
   "meow": [["cat.wav", ["span", 0.25, 1.15]]],
   "neigh": [["horse.ogg", ["span", 0.04, 1.85]]],
   "baa": [["sheep.ogg", ["span", 0.0, 1.1]]],
-  "quack": [["duck2.ogg", ["span", 1.12, 2.62]]]
+  "quack": [["duck2.ogg", ["span", 1.12, 2.62]]],
+  "hoot": [["owl/owl.oga", ["span", 0.26, 1.06]], ["owl/owl.oga", ["span", 5.6, 6.62]]],
+  "bleat": [["goat/goat.ogg", ["span", 4.32, 5.08]]],
+  "crow": [["rooster/rooster.ogg", ["span", 2.88, 4.86]]],
+  "gobble": [["turkey/turkey.ogg", ["span", 91.5, 92.14], 3.5]],
+  "peep": [["chick/chick.oga", ["span", 6.18, 7.12]]]
 }
