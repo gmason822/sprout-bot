@@ -52,6 +52,18 @@ export function livesOn(item, open) {
   return open.includes(page) ? page : HOME_PAGE;
 }
 
+/**
+ * Where something that travels from page to page goes next (the balloon). It keeps
+ * going the way it was going, and turns round at the last page. Returns { page, dir }.
+ * With nowhere else to go it stays where it is.
+ */
+export function nextStop(page, dir, open) {
+  const ahead = neighbour(page, dir, open);
+  if (ahead) return { page: ahead, dir };
+  const behind = neighbour(page, -dir, open);
+  return behind ? { page: behind, dir: -dir } : { page, dir };
+}
+
 /** Which way to drive from `from` to reach `to`: -1, 0 or 1. */
 export function directionTo(from, to) {
   return Math.sign(PAGES.indexOf(to) - PAGES.indexOf(from));

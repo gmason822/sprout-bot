@@ -2,12 +2,13 @@ import Phaser from 'phaser';
 import { createInput, ACTIONS } from '../systems/input.js';
 import {
   placeFromBox, moveThing, putAway, freeSpot, wearOptions, setWear, ownedUpgrades, previousStage, boxFor, FIELD,
-  spotNear, wanders, strollFrom, countingTop,
+  spotNear, wanders, strollFrom, countingTop, addHarvest, clearHarvest, harvestTotal, heapOf, PILE_MAX,
 } from '../systems/home.js';
 import { numberWord } from '../skills/count.js';
-import { PAGES, HOME_PAGE, pageOf, pageX, farmPages, neighbour, livesOn, directionTo } from '../systems/farmPages.js';
-import { drawHomeBackdrop, buildUpgrade, upgradeSpot, isSky, depthAt } from './homeUpgrades.js';
-import { makeTruck, makeGoButton, makeConfetti, emoji, tween, wait, popNumber, drawWheel, soundHorn, trailerPicture, TRAILER } from './ui.js';
+import { PAGES, HOME_PAGE, pageOf, pageX, farmPages, neighbour, livesOn, directionTo, nextStop } from '../systems/farmPages.js';
+import { drawHomeBackdrop, buildUpgrade, upgradeSpot, isSky, travels, depthAt, NIGHT_DEPTH } from './homeUpgrades.js';
+import { makeTruck, makeGoButton, makeConfetti, emoji, tween, wait, popNumber, soundHorn, TRAILER } from './ui.js';
+import { openDressingRoom } from './dressingRoom.js';
 import { SIDE_COLOR } from './layout.js';
 
 // The shelf along the bottom: things waiting to be placed, then the ways out.
@@ -33,13 +34,17 @@ const DRIVE_MS = { first: 1300, more: 600 };
 const INVITE_MS = 6500;
 // And every so often one of the animals he has placed strolls a little way.
 const STROLL_MS = 1800;
+// While it has crops in the back, the truck gives a hop this often: "tap me".
+const NUDGE_MS = 5000;
+// The heaps of crops in the truck's bed, measured from the middle of the truck's
+// picture: where the first heap stands, how far apart the heaps are, and how the
+// things in one heap are laid out (rows of three, from the bottom up).
+const HEAP = { x: -12, step: 62, y: -22, across: 3, dx: 20, dy: 20, size: 44 };
+// How high the balloon flies, and how long it takes to cross one page.
+const FLIGHT = { y: 150, pageMs: 2600 };
 // Dropping a thing lower than this puts it back on the shelf.
 const PUT_AWAY_BELOW = 608;
 const DRAG_DEPTH = 1000;
-// The wardrobe that opens from the garage: a row of paints and a row of hats.
-const WARDROBE = { x: 640, slot: 104, size: 74, row: 112 };
-const PLAIN_GREEN = '#4caf50';
-const RAINBOW = [0xef4444, 0xf59e0b, 0xfde047, 0x22c55e, 0x3b82f6, 0xa855f7];
 
 const sizeOf = (item) => (item.id.startsWith('small-') ? 66 : 96);
 
@@ -95,7 +100,7 @@ export class Home extends Phaser.Scene {
 
     // Every visit starts in daylight; night only falls if he asks the moon for it.
     const backdrop = drawHomeBackdrop(this);
-    // Empty ground counts as a tap too, so tapping away from the open wardrobe closes it.
+    // Empty ground is something to tap too, so a tap on nothing is still noticed.
     this.in.tappable(this.add.zone(640, 360, 1280, 720).setScrollFactor(0).setDepth(0.1), 'ground');
 
     // The buildings he has earned, each with its own tap toy. If one has just been
@@ -111,7 +116,21 @@ export class Home extends Phaser.Scene {
       count: (n, object) => this.countAloud(n, object),
       // The moon brings night down over the whole farm, and lifts it again.
       night: (on) => backdrop.setNight(on),
+      // Something that travels (the balloon) flies to the page next door.
+      travel: (id) => this.travel(id),
+      // What is picked on the Crops page goes straight into the back of the truck.
+      load: {
+        spot: (crop) => this.loadSpot(crop),
+        add: (crop) => {
+          addHarvest(this.farm, crop, 1);
+          this.store.save(this.state);
+          this.showLoad();
+        },
+      },
     };
+    this.load = [];
+    // Which way the balloon is heading. It turns round at the last page.
+    this.heading = 1;
     const owned = ownedUpgrades(this.farm, content.rewards);
     const fresh = this.registry.get('justBuilt');
     this.registry.set('justBuilt', null);
@@ -139,14 +158,21 @@ export class Home extends Phaser.Scene {
     if (building) this.construct(building, before);
     this.time.addEvent({ delay: INVITE_MS, loop: true, callback: () => this.invite() });
     this.time.addEvent({ delay: STROLL_MS, loop: true, callback: () => this.stroll() });
+    this.time.addEvent({ delay: NUDGE_MS, loop: true, callback: () => this.nudgeTruck() });
   }
 
   // ---------- the buildings ----------
 
   /** Draw a building on the farm and make it tappable. */
+  /** The page an upgrade is on: where it was built, or for something that travels, where it has got to. */
+  pageOfUpgrade(id) {
+    const built = this.upgradePage.get(id) ?? HOME_PAGE;
+    return travels(id) && this.pages.includes(this.farm[id]) ? this.farm[id] : built;
+  }
+
   addUpgrade(id) {
-    const page = this.upgradePage.get(id) ?? HOME_PAGE;
-    const upgrade = buildUpgrade(this, id, this.api, pageX(page));
+    const page = this.pageOfUpgrade(id);
+    const upgrade = buildUpgrade(this, id, this.api, pageX(page), page);
     if (!upgrade) return null;
     // Something in the sky is on no page: it is overhead on all of them.
     upgrade.page = upgrade.sky ? null : page;
@@ -191,8 +217,8 @@ export class Home extends Phaser.Scene {
     this.in.lock();
     // Something for the sky is built overhead, wherever he is.
     const sky = isSky(id);
-    const page = sky ? this.page : this.upgradePage.get(id) ?? HOME_PAGE;
-    const spot = upgradeSpot(id, pageX(page));
+    const page = sky ? this.page : this.pageOfUpgrade(id);
+    const spot = upgradeSpot(id, pageX(page), page);
     const top = 590;
     await wait(this, 900);
     if (page !== this.page) {
@@ -265,6 +291,45 @@ export class Home extends Phaser.Scene {
     if (!this.sys.isActive()) await new Promise(() => {});
   }
 
+  /**
+   * Something that travels takes off, flies to the page next door and lands on its
+   * pad there. It is part of the wide world, so he can drive after it and watch it
+   * come down. With only one page to be on, it goes up, round and down again.
+   */
+  async travel(id) {
+    const upgrade = this.upgrades.get(id);
+    if (!upgrade) return;
+    const from = upgrade.page;
+    const next = nextStop(from, this.heading, this.pages);
+    this.heading = next.dir;
+    const pad = upgradeSpot(id, pageX(next.page), next.page);
+    const { pivot } = upgrade;
+    const start = { x: pivot.x, y: pivot.y };
+    this.tweens.killTweensOf(pivot);
+    pivot.setScale(upgrade.scale).setDepth(NIGHT_DEPTH - 20);
+    await tween(this, { targets: pivot, y: FLIGHT.y, duration: 1300, ease: 'Sine.out' });
+    if (next.page === from) {
+      await tween(this, { targets: pivot, x: start.x + 220, duration: 1500, yoyo: true, ease: 'Sine.inOut' });
+    } else {
+      const pages = Math.abs(PAGES.indexOf(next.page) - PAGES.indexOf(from));
+      await tween(this, { targets: pivot, x: pad.x, duration: pages * FLIGHT.pageMs, ease: 'Sine.inOut' });
+    }
+    await tween(this, { targets: pivot, y: pad.y, duration: 1400, ease: 'Sine.in' });
+    this.sfx.thud();
+    pivot.setDepth(depthAt(pad.y));
+
+    // It is on its new page now: what can be tapped moves with it, and it is saved.
+    const dx = pivot.x - start.x;
+    const dy = pivot.y - start.y;
+    upgrade.hits.forEach((hit) => hit.setPosition(hit.x + dx, hit.y + dy));
+    upgrade.zone.x += dx;
+    upgrade.zone.y += dy;
+    upgrade.page = next.page;
+    this.farm[id] = next.page;
+    this.store.save(this.state);
+    this.refreshNav();
+  }
+
   tapUpgrade(id, part = 0) {
     if (this.pointer?.id === id) {
       this.pointer.finger.destroy();
@@ -325,7 +390,10 @@ export class Home extends Phaser.Scene {
       box.setVisible(Boolean(next));
       // Something he has not placed yet, on a page that way.
       const there = next && waiting.find((item) => directionTo(this.page, livesOn(item, this.pages)) === dir);
-      badge.setText(there?.emoji ?? '');
+      // The balloon is shown too, so he knows which way it went, but it does not beckon.
+      const balloon = this.upgrades.get('balloon');
+      const flown = next && balloon && directionTo(this.page, balloon.page) === dir;
+      badge.setText(there?.emoji ?? (flown ? '🎈' : ''));
       this.tweens.killTweensOf(box);
       box.setPosition(ARROW.x[dir], ARROW.y).setScale(1);
       if (there) this.tweens.add({ targets: box, x: ARROW.x[dir] + dir * 10, scale: 1.08, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
@@ -346,6 +414,37 @@ export class Home extends Phaser.Scene {
     // A trailer is part of the truck to tap.
     const width = 440 + (this.farm.trailer ? TRAILER.width + 4 : 0);
     this.in.tappable(this.truck, 'truck', new Phaser.Geom.Rectangle(-220, -130, width, 250), Phaser.Geom.Rectangle.Contains);
+    this.load = [];
+    this.showLoad();
+  }
+
+  /** Where the `k`th thing of heap `heap` sits in the truck's bed, in the truck's own space. */
+  heapSpot(heap, k) {
+    const row = Math.floor(k / HEAP.across);
+    return {
+      x: HEAP.x + heap * HEAP.step + ((k % HEAP.across) - 1) * HEAP.dx + (row % 2 ? HEAP.dx / 2 : 0),
+      y: HEAP.y - row * HEAP.dy,
+    };
+  }
+
+  /** Where the next one of a crop will land in the truck, in the wide world. */
+  loadSpot(crop) {
+    const at = this.heapSpot(heapOf(this.farm, crop), Math.min(PILE_MAX - 1, this.farm.harvest?.[crop] ?? 0));
+    return { x: this.truck.x + at.x * this.truck.scaleX, y: this.truck.y + at.y * this.truck.scaleY };
+  }
+
+  /** Draw what the truck is carrying: a heap for each crop, as big as the save says. */
+  showLoad() {
+    this.load.forEach((thing) => thing.destroy());
+    this.load = [];
+    Object.entries(this.farm.harvest ?? {}).forEach(([crop, count]) => {
+      const heap = heapOf(this.farm, crop);
+      for (let k = 0; k < Math.min(PILE_MAX, count); k++) {
+        const at = this.heapSpot(heap, k);
+        this.load.push(emoji(this, at.x, at.y, crop, HEAP.size));
+      }
+    });
+    this.truck.add(this.load);
   }
 
   // ---------- driving between pages ----------
@@ -431,13 +530,16 @@ export class Home extends Phaser.Scene {
   // ---------- actions ----------
 
   onTap(id) {
-    // A choice from the open wardrobe.
-    if (id.startsWith('wear:')) {
-      const [, type, choice] = id.split(':');
-      return this.wear(type, choice === 'none' ? null : choice);
+    // The dressing room is open: it covers the screen, so every tap is for it.
+    if (this.wardrobe) {
+      const result = this.wardrobe.tap(id);
+      if (result === 'apply') this.applyWardrobe();
+      else if (result === 'cancel') {
+        this.closeWardrobe();
+        this.sfx.pop(1);
+      }
+      return;
     }
-    // Tapping anything else closes it.
-    this.closeWardrobe();
     if (id.startsWith('up:')) {
       const [, upgrade, part] = id.split(':');
       return this.tapUpgrade(upgrade, Number(part));
@@ -446,7 +548,10 @@ export class Home extends Phaser.Scene {
     if (id === 'nav:left') return this.go(neighbour(this.page, -1, this.pages));
     if (id === 'nav:right') return this.go(neighbour(this.page, 1, this.pages));
     if (id === 'nav:home') return this.go(HOME_PAGE);
-    if (id === 'truck') return this.wiggle(this.truck, () => soundHorn(this));
+    if (id === 'truck') {
+      // With crops in the back, the truck's job is to take them away.
+      return harvestTotal(this.farm) > 0 ? this.deliverCrops() : this.wiggle(this.truck, () => soundHorn(this));
+    }
     if (id.startsWith('box:')) return this.place(Number(id.slice(4)));
     const entry = this.things.get(id);
     // A friend answers in its own voice; anything else just pops.
@@ -544,104 +649,89 @@ export class Home extends Phaser.Scene {
     this.store.save(this.state);
   }
 
-  // ---------- the wardrobe, opened from a door of the garage or workshop ----------
+  // ---------- the dressing room, opened from a door of the workshop ----------
 
   /**
-   * Everything he owns of the kinds one door offers (`types`, from WEAR_TYPES), a row
-   * for each kind, with "none" first and the one he is wearing ringed. He taps the
-   * one he wants.
+   * Open the dressing room on the kinds of thing one door offers (`types`, from
+   * WEAR_TYPES). Each kind he owns something of gets a section. Choosing only tries
+   * a thing on; nothing changes until he taps the tick.
    */
   openWardrobe(types = ['paint', 'hat']) {
     this.closeWardrobe();
-    const rows = types
+    const sections = types
       .map((type) => ({ type, options: wearOptions(this.farm, this.allItems, type) }))
-      // A row with only "none" in it has nothing to choose.
-      .filter((row) => row.options.length > 1);
-    if (rows.length === 0) return;
-
-    const widest = Math.max(...rows.map((row) => row.options.length));
-    const width = widest * WARDROBE.slot + 28;
-    const height = rows.length * WARDROBE.row + 16;
-    const left = WARDROBE.x - width / 2;
-    const top = 470 - height;
-
-    // The panel is fixed to the screen, like the shelf.
-    const panel = this.add.graphics().setScrollFactor(0).setDepth(700);
-    panel.fillStyle(0xfff6e0, 1).fillRoundedRect(left, top, width, height, 26);
-    panel.lineStyle(6, 0x6b4423, 1).strokeRoundedRect(left, top, width, height, 26);
-    const objects = [panel];
-
-    rows.forEach(({ type, options }, r) => {
-      const y = top + 8 + WARDROBE.row / 2 + r * WARDROBE.row;
-      options.forEach((item, i) => {
-        const x = WARDROBE.x + (i - (options.length - 1) / 2) * WARDROBE.slot;
-        if ((item?.id ?? null) === (this.farm[type] ?? null)) {
-          const ring = this.add.graphics().setScrollFactor(0).setDepth(700);
-          ring.lineStyle(8, 0xf59e0b, 1).strokeCircle(x, y, WARDROBE.slot / 2 - 3);
-          objects.push(ring);
-        }
-        const picture = this.wearPicture(type, item, x, y);
-        picture.setScrollFactor(0, 0, true).setDepth(701);
-        const half = WARDROBE.slot / 2;
-        const area = picture.type === 'Text'
-          ? new Phaser.Geom.Rectangle(picture.width / 2 - half, picture.height / 2 - half, half * 2, half * 2)
-          : new Phaser.Geom.Rectangle(-half, -half, half * 2, half * 2);
-        this.in.tappable(picture, `wear:${type}:${item?.id ?? 'none'}`, area, Phaser.Geom.Rectangle.Contains);
-        picture.setScale(0);
-        this.tweens.add({ targets: picture, scale: 1, duration: 180, delay: (r * 3 + i) * 35, ease: 'Back.out' });
-        objects.push(picture);
-      });
-    });
-
+      // A kind with only "none" in it has nothing to choose.
+      .filter((section) => section.options.length > 1);
+    if (sections.length === 0) return;
     this.sfx.pop(4);
-    this.wardrobe = { objects };
-  }
-
-  /**
-   * One choice in the wardrobe. `item` is null for "none", which is shown as what the
-   * truck has without it: plain green paint, the plain wheel, the plain horn, or a
-   * crossed-out circle where there is simply nothing.
-   */
-  wearPicture(type, item, x, y) {
-    const size = WARDROBE.size;
-    if (type === 'paint') return this.colourDisc(x, y, item?.value ?? PLAIN_GREEN);
-    if (type === 'wheels') return drawWheel(this, x, y, { ...item, size: 1 }, size / 2 - 3);
-    if (type === 'trailer' && item) return this.add.container(x, y, [trailerPicture(this, item.value, size)]);
-    return emoji(this, x, y, item?.emoji ?? (type === 'horn' ? '📢' : '🚫'), size - 10);
-  }
-
-  /** A paint choice: a big disc of the colour itself, which reads faster than a pot. */
-  colourDisc(x, y, value) {
-    const r = WARDROBE.size / 2 - 2;
-    const g = this.add.graphics();
-    if (value === 'rainbow') {
-      RAINBOW.forEach((colour, i) => {
-        g.fillStyle(colour, 1);
-        g.slice(0, 0, r, (i / RAINBOW.length) * Math.PI * 2, ((i + 1) / RAINBOW.length) * Math.PI * 2, false);
-        g.fillPath();
-      });
-    } else {
-      g.fillStyle(parseInt(String(value).slice(1), 16) || 0x4caf50, 1).fillCircle(0, 0, r);
-    }
-    g.fillStyle(0xffffff, 0.35).fillEllipse(-r * 0.3, -r * 0.35, r * 0.6, r * 0.4);
-    g.lineStyle(5, 0x2b2118, 1).strokeCircle(0, 0, r);
-    return this.add.container(x, y, [g]);
+    this.wardrobe = openDressingRoom(this, {
+      sections,
+      wearing: this.farm,
+      input: this.in,
+      // A horn is heard as it is tried; anything else is seen on the truck.
+      onPick: (type, item) => {
+        if (type !== 'horn') return this.sfx.pop(5);
+        if (!this.sfx.animal(item?.sound)) this.sfx.honk();
+      },
+    });
   }
 
   closeWardrobe() {
-    this.wardrobe?.objects.forEach((o) => o.destroy());
+    this.wardrobe?.close();
     this.wardrobe = null;
   }
 
-  wear(type, id) {
+  /** The tick: the truck now wears what he chose, here and in every game. */
+  applyWardrobe() {
+    const chosen = this.wardrobe.chosen();
     this.closeWardrobe();
-    if (!setWear(this.farm, this.allItems, type, id)) return;
+    let changed = false;
+    for (const [type, id] of Object.entries(chosen)) {
+      if ((this.farm[type] ?? null) === id) continue;
+      changed = setWear(this.farm, this.allItems, type, id) || changed;
+    }
+    if (!changed) return;
     this.store.save(this.state);
     this.buildTruck();
-    // A new horn is heard straight away; anything else is seen.
-    if (type === 'horn') soundHorn(this);
-    else this.sfx.pop(5);
+    this.sfx.cheer();
+    this.confetti.explode(30, this.truck.x, this.truck.y - 40);
     this.wiggle(this.truck);
+  }
+
+  // ---------- taking the crops away ----------
+
+  /** The truck hops while it has crops in the back: "tap me". */
+  nudgeTruck() {
+    if (this.in.locked || this.wardrobe || harvestTotal(this.farm) === 0 || this.tweens.isTweening(this.truck)) return;
+    const spark = emoji(this, this.truck.x, this.truck.y - 130, '✨', 46).setDepth(590);
+    this.tweens.add({ targets: spark, y: spark.y - 40, alpha: 0, duration: 900, onComplete: () => spark.destroy() });
+    this.tweens.add({ targets: this.truck, y: this.truck.y - 14, duration: 150, yoyo: true, repeat: 1, ease: 'Quad.out' });
+  }
+
+  /** The robot drives what it is carrying away, and comes back with an empty truck. */
+  async deliverCrops() {
+    this.in.lock();
+    const park = this.park();
+    const home = pageX(this.page) + park.x;
+    this.tweens.killTweensOf(this.truck);
+    this.truck.setAngle(0).setY(park.y);
+    soundHorn(this);
+    this.sfx.cheer();
+    this.confetti.explode(40, this.truck.x, this.truck.y - 60);
+    await tween(this, { targets: this.truck, y: park.y - 16, duration: 140, yoyo: true, repeat: 1, ease: 'Quad.out' });
+
+    // Off to the right, facing the way it goes, and back again.
+    this.sfx.engine(1.5);
+    this.truck.setScale(-park.scale, park.scale);
+    await tween(this, { targets: this.truck, x: pageX(this.page) + 1280 + 420, duration: 1500, ease: 'Sine.in' });
+    clearHarvest(this.farm);
+    this.store.save(this.state);
+    this.showLoad();
+    this.truck.setScale(park.scale);
+    await wait(this, 500);
+    this.sfx.engine(1.3);
+    await tween(this, { targets: this.truck, x: home, duration: 1400, ease: 'Sine.out' });
+    this.in.unlock();
   }
 
   wiggle(obj, sound) {

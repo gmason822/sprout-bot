@@ -5,6 +5,8 @@
 //   box      ids of things waiting to be placed, oldest first (repeats allowed)
 //   placed   [{ item, x, y, page }] things standing on the farm; x and y are
 //            measured within the page (see farmPages.js)
+//   harvest  { crop: how many } picked on the Crops page and riding in the truck
+//   balloon  the page the hot-air balloon has landed on (null: where it was built)
 //   paint, hat, wheels, horn, flag, trailer   what the truck and robot are wearing
 //            (one field for each of WEAR_TYPES)
 
@@ -94,6 +96,15 @@ export function reconcileFarm(farm, rewards, small) {
   for (const id of farm.rewards) {
     if (isPlaceable(known.get(id)) && !accounted.has(id)) farm.box.push(id);
   }
+  // A building he already owns gets whatever it now comes with (see `gives`).
+  for (const reward of rewards) {
+    if (!farm.rewards.includes(reward.id)) continue;
+    for (const id of reward.gives ?? []) {
+      if (known.has(id) && !farm.rewards.includes(id)) farm.rewards.push(id);
+    }
+  }
+  // The balloon can only be on a page he can drive to.
+  if (!open.includes(farm.balloon)) farm.balloon = null;
   for (const slot of WEAR_TYPES) {
     // Something worn must still exist, and be of the kind its slot holds.
     if (farm[slot] && known.get(farm[slot])?.type !== slot) farm[slot] = null;
@@ -168,6 +179,39 @@ export function countingTop(mastery) {
     .filter((m) => m && (mastery[m[0]]?.seen ?? 0) > 0)
     .map((m) => Number(m[1]));
   return Math.max(3, Math.min(10, Math.max(0, ...met)));
+}
+
+// What has been picked on the Crops page is heaped in the back of the truck, a heap
+// for each crop, until the truck takes it away. A heap stops growing at this many,
+// and the truck has room for this many heaps.
+export const PILE_MAX = 8;
+export const HEAPS_MAX = 4;
+
+/**
+ * Which heap in the truck a crop goes on, counting from the cab: the heap it already
+ * has, or the next free one. A crop there is no room for shares the last heap.
+ */
+export function heapOf(farm, crop) {
+  const heaps = Object.keys(farm.harvest ?? {});
+  const at = heaps.indexOf(crop);
+  return Math.min(HEAPS_MAX - 1, at >= 0 ? at : heaps.length);
+}
+
+/** Add `n` of a crop to its pile. Returns how many are in the pile now. */
+export function addHarvest(farm, crop, n) {
+  farm.harvest ??= {};
+  farm.harvest[crop] = Math.min(PILE_MAX, (farm.harvest[crop] ?? 0) + n);
+  return farm.harvest[crop];
+}
+
+/** How much is piled up, all crops together. */
+export function harvestTotal(farm) {
+  return Object.values(farm.harvest ?? {}).reduce((sum, n) => sum + n, 0);
+}
+
+/** The truck has taken it all away. */
+export function clearHarvest(farm) {
+  farm.harvest = {};
 }
 
 /** Put a placed thing back in the gift box. */

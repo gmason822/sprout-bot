@@ -147,6 +147,17 @@ export function validateContent(raw, generatorIds, soundNames = null) {
     return anywhere;
   });
 
+  // What a building comes with must be something worn that exists, or it is dropped.
+  const wearable = new Set(small.filter((r) => WEAR_TYPES.includes(r.type)).map((r) => r.id));
+  const withGifts = rewards.map((reward) => {
+    if (reward.gives === undefined) return reward;
+    const given = Array.isArray(reward.gives) ? reward.gives : [];
+    return {
+      ...reward,
+      gives: given.filter((id) => wearable.has(id) || bad(`rewards.json: reward "${reward.id}" gives "${id}", which is not something worn in "small"`)),
+    };
+  });
+
   // Words are optional: a content set with none simply has fewer first-sound pictures.
   const seenWords = new Set();
   const words = (Array.isArray(raw.words?.words) ? raw.words.words : []).filter((w) => {
@@ -184,5 +195,5 @@ export function validateContent(raw, generatorIds, soundNames = null) {
     return true;
   });
 
-  return { content: { animals, skills, letters, rewards, small, words, colours, groups }, errors };
+  return { content: { animals, skills, letters, rewards: withGifts, small, words, colours, groups }, errors };
 }

@@ -646,13 +646,14 @@ function pond(scene, { sfx, add, put }) {
     zone: rect(x - 140, y - 53, 280, 106),
     // A fish jumps out and splashes back in.
     tap: oneAtATime(async () => {
-      const fish = put(x - 60, y, '🐟', 44).setDepth(depthAt(y)).setAngle(50);
+      // The fish picture faces left, so it leaps from right to left, nose first.
+      const fish = put(x + 60, y, '🐟', 44).setDepth(depthAt(y)).setAngle(50);
       sfx.splash();
-      scene.tweens.add({ targets: fish, x: x + 60, angle: -50, duration: 700, ease: 'Sine.inOut' });
+      scene.tweens.add({ targets: fish, x: x - 60, angle: -50, duration: 700, ease: 'Sine.inOut' });
       await tw(scene, { targets: fish, y: y - 120, duration: 350, yoyo: true, ease: 'Quad.out' });
       fish.destroy();
       sfx.splash();
-      ripple(scene, add, x + 60, y);
+      ripple(scene, add, x - 60, y);
       await pause(scene, 600);
     }),
   };
@@ -664,38 +665,92 @@ function ripple(scene, add, x, y) {
   scene.tweens.add({ targets: ring, scaleX: 6, scaleY: 6, alpha: 0, duration: 600, onComplete: () => ring.destroy() });
 }
 
-// The dock is drawn from the top of its planks, on the bank, down into the water.
-function dock(scene, { sfx, add, put }) {
+/** A whole frog, sitting, drawn around the middle of its body and facing right. */
+function drawFrog(add, x, y) {
   const g = add.graphics();
-  // Posts first, so the planks sit on them.
-  g.fillStyle(0x6b4423, 1);
-  for (const [x, y] of [[-34, 50], [34, 50], [-34, 104], [34, 104]]) g.fillRoundedRect(x - 6, y - 8, 12, 30, 4);
-  g.fillStyle(0xc98f4a, 1).fillRoundedRect(-40, -6, 80, 112, 6);
-  g.lineStyle(3, 0x8d5a2b, 1);
-  for (let y = 10; y < 104; y += 16) g.lineBetween(-40, y, 40, y);
-  g.lineStyle(4, 0x6b4423, 1).strokeRoundedRect(-40, -6, 80, 112, 6);
-  const seat = { x: 0, y: 78 };
-  const frog = put(seat.x, seat.y, '🐸', 44);
+  // Back legs, folded, behind the body.
+  g.fillStyle(0x2e7d32, 1).fillEllipse(-16, 10, 24, 16).fillEllipse(-22, 17, 20, 8);
+  g.fillStyle(0x43a047, 1).fillEllipse(0, 2, 40, 30);
+  g.fillStyle(0xc5e1a5, 1).fillEllipse(6, 9, 22, 14);
+  // Head, with the eyes standing up on top.
+  g.fillStyle(0x43a047, 1).fillEllipse(16, -8, 28, 22);
+  g.fillCircle(11, -19, 8).fillCircle(24, -18, 8);
+  g.fillStyle(0xffffff, 1).fillCircle(12, -20, 5).fillCircle(25, -19, 5);
+  g.fillStyle(0x1b1b1b, 1).fillCircle(13, -20, 2.5).fillCircle(26, -19, 2.5);
+  g.lineStyle(2.5, 0x1b5e20, 1).beginPath();
+  g.arc(18, -8, 9, 0.25, 2.2, false);
+  g.strokePath();
+  // Front leg and foot.
+  g.lineStyle(6, 0x2e7d32, 1).lineBetween(12, 8, 16, 19);
+  g.fillStyle(0x2e7d32, 1).fillEllipse(19, 20, 14, 6);
+  return add.container(x, y, [g]);
+}
+
+// The dock is seen from the side: a deck running out from the bank over the water, on
+// posts that stand up above it with a rope between them. It is drawn from the middle
+// of the deck's top.
+function dock(scene, { sfx, add, put }) {
+  const deck = { left: -84, right: 112, top: 0, thick: 14 };
+  const posts = [-70, -14, 46, 104];
+  const g = add.graphics();
+  // Where the posts go into the water.
+  g.lineStyle(3, 0xffffff, 0.7);
+  for (const x of posts.slice(1)) g.strokeEllipse(x, 48, 26, 7);
+  // The posts stand up above the deck, so it reads as a dock and not as a fence.
+  for (const x of posts) {
+    g.fillStyle(0x6b4423, 1).fillRoundedRect(x - 7, -40, 14, 90, 5);
+    g.fillStyle(0x8d5a2b, 1).fillRoundedRect(x - 7, -40, 5, 90, 3);
+    g.fillStyle(0x4e342e, 1).fillRoundedRect(x - 9, -44, 18, 8, 4);
+  }
+  // A rope sags from post to post.
+  g.lineStyle(4, 0xe8d8a8, 1);
+  for (let i = 0; i < posts.length - 1; i++) {
+    g.beginPath();
+    g.arc((posts[i] + posts[i + 1]) / 2, -52, 34, Math.PI * 0.18, Math.PI * 0.82, false);
+    g.strokePath();
+  }
+  // The deck, in planks.
+  g.fillStyle(0xc98f4a, 1).fillRoundedRect(deck.left, deck.top, deck.right - deck.left, deck.thick, 4);
+  g.fillStyle(0xa9713d, 1).fillRect(deck.left, deck.top + deck.thick - 4, deck.right - deck.left, 4);
+  g.lineStyle(2, 0x8d5a2b, 1);
+  for (let x = deck.left + 14; x < deck.right; x += 14) g.lineBetween(x, deck.top, x, deck.top + deck.thick - 4);
+  g.lineStyle(4, 0x6b4423, 1).strokeRoundedRect(deck.left, deck.top, deck.right - deck.left, deck.thick, 4);
+  // A life ring hangs on the first post out over the water.
+  g.lineStyle(8, 0xe53935, 1).strokeCircle(posts[1], 26, 12);
+  g.lineStyle(8, 0xffffff, 1);
+  for (const turn of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+    g.beginPath();
+    g.arc(posts[1], 26, 12, turn - 0.3, turn + 0.3, false);
+    g.strokePath();
+  }
+
+  // The frog sits at the end of the deck, looking out over the water.
+  const seat = { x: 86, y: -15 };
+  const frog = drawFrog(add, seat.x, seat.y);
   return {
-    zone: rect(-70, -20, 140, 150),
+    zone: rect(-94, -62, 216, 130),
     // The frog leaps off the end, swims about and climbs back up.
     tap: oneAtATime(async () => {
-      const water = { x: 118, y: 124 };
+      const water = { x: 176, y: 44 };
       sfx.boing();
-      scene.tweens.add({ targets: frog, x: water.x, duration: 460, ease: 'Sine.inOut' });
-      await tw(scene, { targets: frog, y: seat.y - 90, angle: 20, duration: 230, ease: 'Quad.out' });
-      await tw(scene, { targets: frog, y: water.y, scale: 0.4, duration: 230, ease: 'Quad.in' });
+      scene.tweens.add({ targets: frog, x: water.x, duration: 480, ease: 'Sine.inOut' });
+      await tw(scene, { targets: frog, y: seat.y - 74, angle: -25, duration: 240, ease: 'Quad.out' });
+      await tw(scene, { targets: frog, y: water.y, angle: 40, scale: 0.5, duration: 240, ease: 'Quad.in' });
       sfx.splash();
       frog.setScale(0);
       ripple(scene, add, water.x, water.y);
       await pause(scene, 700);
       // Up he comes, a little way off, and swims home.
-      frog.setPosition(water.x - 30, water.y + 8).setAngle(0);
+      frog.setPosition(water.x + 30, water.y + 6).setAngle(0).setScale(-0.01, 0.01);
       ripple(scene, add, frog.x, frog.y);
-      await tw(scene, { targets: frog, scale: 0.8, duration: 200, ease: 'Back.out' });
-      await tw(scene, { targets: frog, x: seat.x + 10, y: seat.y + 40, duration: 900, ease: 'Sine.inOut' });
+      // He swims back facing the dock.
+      await tw(scene, { targets: frog, scaleX: -0.8, scaleY: 0.8, duration: 200, ease: 'Back.out' });
+      await tw(scene, { targets: frog, x: seat.x + 44, y: water.y - 8, duration: 800, ease: 'Sine.inOut' });
       sfx.pop(3);
-      await tw(scene, { targets: frog, x: seat.x, y: seat.y, scale: 1, duration: 260, ease: 'Back.out' });
+      scene.tweens.add({ targets: frog, x: seat.x, duration: 320, ease: 'Sine.inOut' });
+      await tw(scene, { targets: frog, y: seat.y - 30, duration: 160, ease: 'Quad.out' });
+      frog.setScale(1);
+      await tw(scene, { targets: frog, y: seat.y, duration: 160, ease: 'Quad.in' });
     }),
   };
 }
@@ -725,7 +780,7 @@ function boat(scene, { sfx, add, put }) {
     tap: oneAtATime(async () => {
       sfx.whoosh();
       hull.setScale(-1, 1);
-      await sail(-150, 2600);
+      await sail(-120, 2400);
       await pause(scene, 300);
       sfx.splash();
       hull.setScale(1, 1);
@@ -736,37 +791,45 @@ function boat(scene, { sfx, add, put }) {
 
 // ---------- the sky: over every page ----------
 
-// The balloon is drawn around the middle of its envelope.
-function balloon(scene, { sfx, add, put }) {
+// The colours of the balloon, from the top down.
+const BALLOON_BANDS = [0xef4444, 0xf59e0b, 0xfde047, 0x22c55e, 0x3b82f6, 0xa855f7];
+
+// The balloon stands on the ground, on one page at a time, and is drawn from the
+// foot of its basket. Tapping it lights the burner and it flies to the page next
+// door: the flying itself is the scene's job (`travel`), because it crosses pages.
+function balloon(scene, { sfx, add, put, travel }) {
   const g = add.graphics();
-  g.lineStyle(3, 0x6b4423, 1).lineBetween(-24, 46, -13, 80).lineBetween(24, 46, 13, 80);
-  // Stripes: each narrower ellipse leaves a band of the last showing either side.
-  g.fillStyle(0xe53935, 1).fillEllipse(0, 0, 108, 120);
-  g.fillStyle(0xfacc15, 1).fillEllipse(0, 0, 74, 120);
-  g.fillStyle(0x22c55e, 1).fillEllipse(0, 0, 38, 120);
-  g.lineStyle(4, 0x8e1c1c, 1).strokeEllipse(0, 0, 108, 120);
-  g.fillStyle(0xb71c1c, 1).fillPoints([{ x: -26, y: 44 }, { x: 26, y: 44 }, { x: 15, y: 62 }, { x: -15, y: 62 }], true);
-  g.fillStyle(0xb9793f, 1).fillRoundedRect(-17, 78, 34, 26, 6);
-  g.lineStyle(4, 0x6b4423, 1).strokeRoundedRect(-17, 78, 34, 26, 6);
-  g.lineBetween(-17, 90, 17, 90);
-  const flame = put(0, 66, '🔥', 24).setScale(0);
-  // It bobs where it floats all the time; a flight moves the whole thing.
-  const bobbing = add.container(0, 0, [g, flame]);
-  scene.tweens.add({ targets: bobbing, y: 7, duration: 1900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-  const flight = add.container(0, 0, [bobbing]);
+  g.lineStyle(3, 0x6b4423, 1).lineBetween(-24, -58, -13, -24).lineBetween(24, -58, 13, -24);
+  // A rainbow, in bands from the top down. Each band is a slice of the envelope's
+  // oval, so its ends follow the curve.
+  const oval = { y: -104, halfWidth: 54, halfHeight: 60 };
+  const edge = (y) => oval.halfWidth * Math.sqrt(Math.max(0, 1 - ((y - oval.y) / oval.halfHeight) ** 2));
+  BALLOON_BANDS.forEach((colour, band) => {
+    const from = oval.y - oval.halfHeight + (band * oval.halfHeight * 2) / BALLOON_BANDS.length;
+    const to = from + (oval.halfHeight * 2) / BALLOON_BANDS.length;
+    const right = [];
+    for (let i = 0; i <= 8; i++) right.push(from + ((to - from) * i) / 8);
+    g.fillStyle(colour, 1).fillPoints([
+      ...right.map((y) => ({ x: edge(y), y })),
+      ...right.reverse().map((y) => ({ x: -edge(y), y })),
+    ], true);
+  });
+  g.lineStyle(4, 0x7a2e8e, 1).strokeEllipse(0, oval.y, oval.halfWidth * 2, oval.halfHeight * 2);
+  g.fillStyle(0x7a2e8e, 1).fillPoints([{ x: -26, y: -60 }, { x: 26, y: -60 }, { x: 15, y: -42 }, { x: -15, y: -42 }], true);
+  g.fillStyle(0xb9793f, 1).fillRoundedRect(-17, -26, 34, 26, 6);
+  g.lineStyle(4, 0x6b4423, 1).strokeRoundedRect(-17, -26, 34, 26, 6);
+  g.lineBetween(-17, -14, 17, -14);
+  const flame = put(0, -38, '🔥', 24).setScale(0);
+  // On the ground it only sways a little, tugging at its basket.
+  const whole = add.container(0, 0, [g, flame]);
+  scene.tweens.add({ targets: whole, angle: { from: -2, to: 2 }, duration: 2100, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
   return {
-    zone: rect(-62, -66, 124, 176),
-    // The burner roars, it rises and sails off one side of the sky, and comes
-    // floating back in from the other.
+    zone: rect(-62, -170, 124, 176),
+    // The burner roars and it takes off for the next page.
     tap: oneAtATime(async () => {
       sfx.whoosh();
       await tw(scene, { targets: flame, scale: 1.5, duration: 160, ease: 'Back.out' });
-      scene.tweens.add({ targets: flight, y: -34, duration: 900, ease: 'Sine.out' });
-      await tw(scene, { targets: flight, x: 700, duration: 2800, ease: 'Sine.in' });
-      flight.setX(-940);
-      sfx.whoosh();
-      scene.tweens.add({ targets: flight, y: 0, duration: 3000, ease: 'Sine.inOut' });
-      await tw(scene, { targets: flight, x: 0, duration: 3200, ease: 'Sine.out' });
+      await travel?.('balloon');
       await tw(scene, { targets: flame, scale: 0, duration: 200 });
     }),
   };
@@ -940,7 +1003,6 @@ function combine(scene, { sfx, add, put }) {
 
 // One bed is one tap target, so it is as big as a building's door.
 const BED = { width: 130, height: 150, gap: 12 };
-const CRATE = { width: 72, holds: 6 };
 // Where the four plants stand in a bed, from its middle.
 const PLANTS = [[-30, -34], [30, -34], [-30, 28], [30, 28]];
 
@@ -955,15 +1017,17 @@ function wateringCan(add, x, y) {
 }
 
 /**
- * A plot of beds with a crate beside it, lying flat in the field and centred on the
- * builder's origin. Each bed grows one crop, and each tap takes it one step on:
- * water it, it grows, it ripens, pick it. What is picked hops into the crate.
+ * A plot of beds lying flat in the field, centred on the builder's origin. Each bed
+ * grows one crop, and each tap takes it one step on: water it, it grows, it ripens,
+ * pick it. What is picked hops straight into the back of the robot's truck, which
+ * is parked beside the beds: `load` is { spot(crop), add(crop) }, the scene's side of
+ * that (where in the truck a crop goes, and putting one there).
  * `crops` is one picture per bed. A `boxed` plot is a wooden planter. `wheat` adds
  * a field of wheat along the back of the page.
  */
-function plot(scene, { sfx, add, put }, { crops, boxed = false, wheat = false }) {
+function plot(scene, { sfx, add, put, load }, { crops, boxed = false, wheat = false }) {
   const n = crops.length;
-  const total = n * BED.width + n * BED.gap + CRATE.width;
+  const total = n * BED.width + (n - 1) * BED.gap;
   const left = -total / 2;
   const top = -BED.height / 2;
 
@@ -980,22 +1044,8 @@ function plot(scene, { sfx, add, put }, { crops, boxed = false, wheat = false })
     }
   }
 
-  // The crate stands at the right-hand end.
-  const crateX = left + n * (BED.width + BED.gap) + CRATE.width / 2;
-  const crateY = 24;
-  const box = add.graphics();
-  box.fillStyle(0x8d5a2b, 1).fillRoundedRect(crateX - 36, crateY - 26, 72, 64, 8);
-  box.fillStyle(0xc98f4a, 1).fillRoundedRect(crateX - 31, crateY - 21, 62, 54, 6);
-  box.lineStyle(4, 0x8d5a2b, 1);
-  for (const dy of [-3, 15]) box.lineBetween(crateX - 31, crateY + dy, crateX + 31, crateY + dy);
-  let picked = [];
-  const intoCrate = (char) => {
-    // The crate only holds so many: the oldest makes room.
-    if (picked.length >= CRATE.holds) picked.shift().destroy();
-    picked.forEach((p, i) => p.setPosition(crateX - 18 + (i % 3) * 18, crateY - 24 - Math.floor(i / 3) * 16));
-    const i = picked.length;
-    picked.push(put(crateX - 18 + (i % 3) * 18, crateY - 24 - Math.floor(i / 3) * 16, char, 26));
-  };
+  // Something drawn at the plot's own origin, to measure the wide world against.
+  const origin = add.graphics();
 
   const beds = crops.map((crop, b) => {
     const cx = left + BED.width / 2 + b * (BED.width + BED.gap);
@@ -1004,8 +1054,7 @@ function plot(scene, { sfx, add, put }, { crops, boxed = false, wheat = false })
     g.fillStyle(edge, 1).fillRoundedRect(cx - BED.width / 2, top, BED.width, BED.height, boxed ? 8 : 16);
     if (boxed) g.lineStyle(3, 0x8d5a2b, 1).strokeRoundedRect(cx - BED.width / 2, top, BED.width, BED.height, 8);
     const inset = boxed ? 12 : 8;
-    const soil = (colour) => g.fillStyle(colour, 1).fillRoundedRect(cx - BED.width / 2 + inset, top + inset, BED.width - inset * 2, BED.height - inset * 2, 10);
-    soil(0x8d5a2b);
+    g.fillStyle(0x8d5a2b, 1).fillRoundedRect(cx - BED.width / 2 + inset, top + inset, BED.width - inset * 2, BED.height - inset * 2, 10);
     // Watered soil is darker. It is drawn over the dry soil and faded in.
     const wet = add.graphics().setAlpha(0);
     wet.fillStyle(0x5f3a1a, 1).fillRoundedRect(cx - BED.width / 2 + inset, top + inset, BED.width - inset * 2, BED.height - inset * 2, 10);
@@ -1051,15 +1100,19 @@ function plot(scene, { sfx, add, put }, { crops, boxed = false, wheat = false })
         sfx.chime();
         await show(crop, 46, 1.1);
       } else if (byHand) {
-        // Picked: each one hops into the crate, and the bed is bare and dry again.
+        // Picked: each one hops over into the truck, and the bed is bare and dry again.
         for (const [i, plant] of plants.entries()) {
           const home = { x: plant.x, y: plant.y };
+          // Where this crop is heaped in the truck, measured in this plot's own space.
+          const at = load?.spot(crop);
+          const m = origin.getWorldTransformMatrix();
+          const to = at ? { x: (at.x - m.tx) / m.scaleX, y: (at.y - m.ty) / m.scaleY } : { x: home.x, y: home.y - 120 };
           sfx.pop(i + 4);
-          scene.tweens.add({ targets: plant, x: crateX, duration: 300, ease: 'Sine.inOut' });
-          await tw(scene, { targets: plant, y: crateY - 70, scale: 0.6, duration: 150, ease: 'Quad.out' });
-          await tw(scene, { targets: plant, y: crateY - 20, duration: 150, ease: 'Quad.in' });
+          scene.tweens.add({ targets: plant, x: to.x, duration: 440, ease: 'Sine.inOut' });
+          await tw(scene, { targets: plant, y: Math.min(home.y, to.y) - 110, scale: 0.8, duration: 220, ease: 'Quad.out' });
+          await tw(scene, { targets: plant, y: to.y, scale: 0.6, duration: 220, ease: 'Quad.in' });
           plant.setScale(0).setPosition(home.x, home.y);
-          intoCrate(crop);
+          load?.add(crop);
         }
         stage = 0;
         scene.tweens.add({ targets: wet, alpha: 0, duration: 500 });
@@ -1255,22 +1308,28 @@ const PLACE = {
   silo: { anchor: [717, BASE], at: [1010, 326], scale: 1.2 },
   // The four stages of the plot are drawn around their own middle, so each new one
   // spreads out from the same spot.
-  planter: { anchor: [0, 0], at: [480, 467], scale: 1, depth: 0.9 },
-  garden: { anchor: [0, 0], at: [480, 467], scale: 1, depth: 0.9 },
-  field: { anchor: [0, 0], at: [480, 467], scale: 1, depth: 0.9 },
-  bigfield: { anchor: [0, 0], at: [480, 467], scale: 1, depth: 0.9 },
+  planter: { anchor: [0, 0], at: [468, 467], scale: 1, depth: 0.9 },
+  garden: { anchor: [0, 0], at: [468, 467], scale: 1, depth: 0.9 },
+  field: { anchor: [0, 0], at: [468, 467], scale: 1, depth: 0.9 },
+  bigfield: { anchor: [0, 0], at: [468, 467], scale: 1, depth: 0.9 },
   // In the sky over the beds, behind the hills, so the rainbow's feet are hidden.
   raincloud: { anchor: [560, 86], at: [520, 56], scale: 1, depth: 0.3 },
   // The pond fills most of its page, and lies flat too. The dock runs out from its
-  // far bank and the boat is moored on the water.
+  // left bank, seen from the side, and the boat is moored on the water.
   pond: { anchor: [400, 512], at: [500, 432], scale: 1.75, depth: 0.9 },
-  dock: { anchor: [0, 0], at: [345, 336], scale: 1 },
+  dock: { anchor: [0, 0], at: [300, 424], scale: 1.3 },
   boat: { anchor: [0, 0], at: [650, 452], scale: 1.4 },
-  // The sky. These are fixed to the screen (`sky`), so they are overhead on every
-  // page: `at` is a place on the screen, not on a page. The balloon keeps clear of
-  // everything tall on every page, and the moon is at the top left, because the top
-  // right is where the sun and the parent gate are. The moon stays bright at night.
-  balloon: { anchor: [0, 0], at: [780, 92], scale: 1, depth: 400, sky: true },
+  // The balloon travels: it lands on one page at a time, at that page's pad (`pads`),
+  // which is a clear patch of ground where its basket stands. `at` is the pad on
+  // the page it is built on.
+  balloon: {
+    anchor: [0, 0], at: [520, 540], scale: 1.2,
+    pads: { pond: [950, 380], animals: [1192, 374], home: [520, 540], crops: [1160, 374], yard: [1196, 376] },
+  },
+  // The moon is in the sky: fixed to the screen (`sky`), so it is overhead on every
+  // page, and `at` is a place on the screen, not on a page. It is at the top left,
+  // because the top right is where the sun and the parent gate are, and it stays
+  // bright at night.
   moon: { anchor: [0, 0], at: [112, 92], scale: 1, depth: NIGHT_DEPTH + 10, sky: true },
   // The yard. Each vehicle is placed by where its wheels stand when it is parked: the
   // digger and the combine with its wheat along the back, and the tractor in front,
@@ -1304,14 +1363,17 @@ function addInto(scene, layer) {
  * grown, shrunk or nudged as a unit. `parts` are its tap targets, each { zone, tap }:
  * most buildings have one, and a builder with several returns its own `parts`. `tap`
  * shows what the building does (its first part). `api` is { sfx, openWardrobe, water,
- * count, countTop, night } (see Home.js),
+ * count, countTop, night, travel, load } (see Home.js),
  * and `left` is where its page starts in the wide world. Something in the sky is
  * fixed to the screen instead: it comes back with `sky` set and belongs to no page.
+ * `page` is the page it is on, which matters only to something that travels.
  */
-export function buildUpgrade(scene, id, api, pageLeft = 0) {
-  const place = PLACE[id];
+export function buildUpgrade(scene, id, api, pageLeft = 0, page = null) {
+  const found = PLACE[id];
   const build = UPGRADES[id];
-  if (!place || !build) return null;
+  if (!found || !build) return null;
+  // Something that travels stands on the pad of whichever page it is on.
+  const place = { ...found, at: found.pads?.[page] ?? found.at };
   const sky = Boolean(place.sky);
   const left = sky ? 0 : pageLeft;
   const scale = place.scale ?? 1;
@@ -1340,14 +1402,19 @@ export function buildUpgrade(scene, id, api, pageLeft = 0) {
 
 /** Is this upgrade in the sky, fixed to the screen and over every page? */
 export const isSky = (id) => Boolean(PLACE[id]?.sky);
+/** Does this upgrade travel from page to page? */
+export const travels = (id) => Boolean(PLACE[id]?.pads);
 
 /**
  * Where an upgrade stands: { x, y } of its foot. `left` is where its page starts,
- * or for something in the sky, where the view is.
+ * or for something in the sky, where the view is. `page` picks the pad of something
+ * that travels.
  */
-export function upgradeSpot(id, left = 0) {
+export function upgradeSpot(id, left = 0, page = null) {
   const place = PLACE[id];
-  return place ? { x: left + place.at[0], y: place.at[1], scale: place.scale ?? 1 } : null;
+  if (!place) return null;
+  const at = place.pads?.[page] ?? place.at;
+  return { x: left + at[0], y: at[1], scale: place.scale ?? 1 };
 }
 
 // The dirt road the truck drives along, from one page to the next.

@@ -195,12 +195,12 @@ So that the buildings are not mistaken for scenery, they are drawn large, and ev
 | 26 | Barn | Animals | The doors open and the cow comes out and moos. Her hay bale brings her out to eat |
 | 29 | Pond | Pond | A fish jumps and splashes |
 | 32 | Digger | Yard | Three scoops: a hole, a heap of earth, and then something it has dug up pops out |
-| 35 | Hot-air balloon | Sky | The burner roars, it sails off one side of the sky and floats back in from the other |
+| 35 | Hot-air balloon (rainbow striped) | Home first, then wherever it flies | The burner roars and it flies to the page next door and lands there |
 | 38 | Scarecrow | Crops | It wobbles and the crow flaps off, then sneaks back |
 | 41 | Cabin (replaces the tent) | Home | Lights go on or off, the door opens, the chimney smokes |
 | 44 | Corn field (replaces the patch) | Crops | Three beds: corn as well |
 | 47 | Stables | Animals | The half-doors swing and two horses neigh. Their bucket of apples brings them trotting out |
-| 50 | Dock | Pond | The frog leaps off the end, swims about and climbs back up |
+| 50 | Dock | Pond | A pier out over the water. The frog leaps off the end, swims about and climbs back up |
 | 53 | Depot (replaces the workshop) | Home | A third door: trailers |
 | 56 | Moon | Sky | Night falls over the whole farm, with stars. Tapped again, it is day |
 | 59 | Windmill | Crops | The sails spin fast, then settle |
@@ -215,14 +215,18 @@ So that the buildings are not mistaken for scenery, they are drawn large, and ev
 | 86 | Beehive | Crops | Bees fly out, loop around and come home |
 | 89 | Big farmhouse (replaces the farmhouse) | Home | Lights window by window, door, chimney, a flag |
 
-**The sky is over every page.** The balloon and the moon are fixed to the screen, not to a page (`sky: true` in the `PLACE` table), so they are overhead wherever he drives. The moon, at the top left, is a switch: tapping it brings night down over the whole farm (a dark wash, with stars in the sky and the sun gone), and tapping it again brings the day back. The shelf, the arrows and the buttons stay bright at night. Night is not kept: every visit starts in daylight. The moon is at the top left because the top right belongs to the sun and the parent gate.
+**The balloon travels.** It stands on the ground on one page at a time, on that page's pad (`pads` in the `PLACE` table). Tapping it lights the burner; it rises, flies to the page next door and lands on the pad there. It keeps going the same way from page to page and turns round at the last one. It is part of the wide farm, so he can drive after it and watch it come down, and the arrow that way shows a balloon while it is somewhere else. Where it has landed is kept in the save.
+
+**The moon is over every page.** It is fixed to the screen, not to a page (`sky: true` in the `PLACE` table), so it is overhead wherever he drives. At the top left, it is a switch: tapping it brings night down over the whole farm (a dark wash, with stars in the sky and the sun gone), and tapping it again brings the day back. The shelf, the arrows and the buttons stay bright at night. Night is not kept: every visit starts in daylight. The moon is at the top left because the top right belongs to the sun and the parent gate.
 
 **The yard is for vehicles.** The tractor, the digger and the combine harvester are parked there, each a drawing of its own, and each drives off and does its job when tapped: the tractor ploughs, the digger digs something up (a different thing each time), and the combine cuts its strip of wheat. Everything they do undoes itself afterwards, so each is always ready for another go.
 
-**The workshop is where the truck is dressed.** It grows in three stages, and each adds a roller door with a sign over it. Tapping a door rolls it up and opens a small panel of what is behind it, a row for each kind, with "none" first and the one he is wearing ringed:
+**The workshop is where the truck is dressed.** It grows in three stages, and each adds a roller door with a sign over it. Each stage arrives with something behind its new door (`gives` in `rewards.json`: the garage comes with a tin of blue paint), so the first tap already shows what the building is for. Tapping a door rolls it up and opens the dressing room on what is behind it:
 - 🎨 **paint and hats** (from the garage on);
 - 🔧 **wheels, horns and flags** (from the workshop on);
 - 🛒 **trailers** (the depot).
+
+**The dressing room** fills the screen (`src/scenes/dressingRoom.js`). On the left is the truck as it would look. On the right each kind of thing has a band of its own colour, with a picture of the kind on a tab at its left end, so it is plain where paint stops and hats start; "none" comes first in each band and the one chosen is ringed. Tapping a choice only tries it on: the truck on the left changes (a horn is heard), and nothing else does. The big green tick keeps what he has chosen. The grey cross, or a tap outside the panel, leaves the truck as it was.
 
 Whatever he chooses is worn everywhere the truck appears: on the home farm, on the animals screen and in the games. A trailer is the exception: it is hitched on only on the home farm and the animals screen, where there is room. Towing, the truck is drawn a little smaller on the home farm so that the trailer fits in its parking place. The horn is what the truck sounds when he taps it. All of these are small rewards and are JSON only: wheels are drawn from colours, a horn names one of the game's sounds, a flag is an emoji, and a trailer names a drawing.
 
@@ -230,7 +234,7 @@ Whatever he chooses is worn everywhere the truck appears: on the home farm, on t
 
 **The hen's eggs are counted aloud.** Tapping the hen house brings out a hen who lays a different number of eggs each time. Each egg rolls into a row while the voice says its number and the numeral pops up over it, so the last number said is how many there are. She never lays more than the counting game has asked him for so far (three to begin with, ten at most; `countingTop` in `src/systems/home.js`). This is the one place the home farm counts, and it asks nothing of him.
 
-**The crops are beds.** Each bed is one big thing to tap, and each tap takes it one step on: a watering can waters it and it sprouts, it grows, it ripens, and then he picks it and the crop hops into the crate beside the beds. Every bed keeps its own place in that round, so with four beds there is always something ready for a tap. The rain cloud takes every bed one step on at once, but leaves the picking to him. The beds start again bare on each visit.
+**The crops are beds.** Each bed is one big thing to tap, and each tap takes it one step on: a watering can waters it and it sprouts, it grows, it ripens, and then he picks it. What he picks hops straight into the back of the robot's truck, parked beside the beds. Each crop has a heap of its own in the truck's bed, side by side, and a heap grows with every harvest until it holds eight. The load is kept in the save and rides with the truck from page to page. While it is carrying anything the truck gives a little hop now and then; tapping it sounds the horn and it drives the load away and comes back empty. Every bed keeps its own place in that round, so with four beds there is always something ready for a tap. The rain cloud takes every bed one step on at once, but leaves the picking to him. The beds start again bare on each visit.
 
 - A building can grow in stages: its `replaces` names the one it takes the place of. The tent, cabin, farmhouse and big farmhouse are four stages of one home, and the planter, vegetable patch, corn field and big fields are four stages of the crops, and the garage, workshop and depot three stages of the workshop. Only the best stage he owns is drawn, and an early stage is never given once he has a later one.
 - If a building's day has passed and he does not have it (the schedule was edited, or an older save is further on), the earliest one still owed is given, one per day.
@@ -302,6 +306,7 @@ There is no learning on the home farm on purpose. It is where the rewards for le
 - `rewards` are the big rewards: farm buildings. `day` is the farm day each arrives on (1 is his first finished day); edit these to change how often big rewards come. `value` names a builder in `src/scenes/homeUpgrades.js`. A building has no emoji: it is never shown as a picture, only built on the farm.
 - `page` says which page of the farm a building or small thing belongs on: `pond`, `animals`, `home`, `crops` or `yard`. Left out, it is `home`. Order the days so that a page's first building never comes before the page between it and Home has one.
 - `replaces` names the building (by its `value`) that this one is the next stage of. It must be on the same page and arrive later.
+- `gives` lists small things that arrive with a building: things that are worn, from `small`. He owns them at once but they are not put on; choosing one is how he finds out what the building does. A building he already owns is given them the next time the game starts.
 - `small` is the pool for ordinary days.
   - A plain entry (an id and an emoji) is a decoration that can repeat. Give repeatable ones an id starting with `small-`: only those are ever recycled when the farm is full.
   - `once: true` means it is given only one time.

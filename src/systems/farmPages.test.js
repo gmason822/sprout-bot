@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PAGES, HOME_PAGE, PAGE_WIDTH, pageOf, pageX, openPages, farmPages, neighbour, livesOn, directionTo } from './farmPages.js';
+import { PAGES, HOME_PAGE, PAGE_WIDTH, pageOf, pageX, openPages, farmPages, neighbour, livesOn, directionTo, nextStop } from './farmPages.js';
 
 describe('the pages', () => {
   it('has Home in the middle', () => {
@@ -75,5 +75,26 @@ describe('livesOn', () => {
     expect(livesOn(duck, ['home'])).toBe('home');
     expect(livesOn(duck, PAGES)).toBe('pond');
     expect(livesOn({ id: 'small-rock' }, PAGES)).toBe('home');
+  });
+});
+
+describe('nextStop', () => {
+  const open = ['animals', 'home', 'crops'];
+  it('carries on the way it was going', () => {
+    expect(nextStop('home', 1, open)).toEqual({ page: 'crops', dir: 1 });
+    expect(nextStop('home', -1, open)).toEqual({ page: 'animals', dir: -1 });
+  });
+  it('turns round at the last page', () => {
+    expect(nextStop('crops', 1, open)).toEqual({ page: 'home', dir: -1 });
+    expect(nextStop('animals', -1, open)).toEqual({ page: 'home', dir: 1 });
+  });
+  it('stays put when there is nowhere else', () => {
+    expect(nextStop('home', 1, ['home'])).toEqual({ page: 'home', dir: 1 });
+  });
+  it('visits every page in turn, there and back', () => {
+    let at = { page: 'home', dir: 1 };
+    const seen = [];
+    for (let i = 0; i < 8; i++) { at = nextStop(at.page, at.dir, PAGES); seen.push(at.page); }
+    expect(seen).toEqual(['crops', 'yard', 'crops', 'home', 'animals', 'pond', 'animals', 'home']);
   });
 });

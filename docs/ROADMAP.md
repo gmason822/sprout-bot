@@ -108,6 +108,12 @@ Built, waiting for a listen on the phone:
 - Still open: lines that sound unnatural need to be found by ear and fixed one by one, and the letter sounds need recording in the parent area's Audio tab.
 - Tried and rejected (November 2026): generating the letter sounds with the same engine, as bare sounds and as hisses cut from real words, for "Bear. b, b, bear." in the first-sounds game. They sounded bad. Sounding-out is on hold until there is a better way to make the sounds.
 
+## Farm fixes after the first look (November 2026)
+- Built: the garage, workshop and depot each arrive with something behind the new door. The dressing room replaces the small panel: a section for each kind of thing, a preview of the truck, and a tick to keep the choice. The frog is a whole frog, the dock is a pier seen from the side, and the fish leaps nose first.
+- Built: the balloon stands on a page and flies to the next one when tapped, instead of following the screen.
+- Built: on the Crops page, what is picked hops straight into the back of the robot's truck, a heap for each crop, and tapping the truck drives the load away. (A stand of bins beside the beds was tried first and looked wrong.)
+- Next: the Yard becomes a field that grows over farm days. The tractor arrives with a seeder and sows it. Watering (three days) and harvesting are done by tapping each plot. A water truck, earned later, waters the whole field in one tap, and the combine harvests it in one tap. The digger stays a toy of its own.
+
 ## The parent area
 - **Tabs** (built, waiting for a try on the phone): Settings, Audio, Progress and Testing, under a title and a Done button that stay at the top.
 - **Your own audio** (built, waiting for a try on the phone): letter sounds and any spoken line, recorded with the microphone or chosen from a file, kept on the device only. Recording with a real microphone has not been tried yet.

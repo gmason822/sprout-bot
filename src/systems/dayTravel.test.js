@@ -20,6 +20,18 @@ const last = () => 0.999;   // always the last
 const things = (farm) => [...farm.box, ...farm.placed.map((p) => p.item)].sort();
 
 describe('travelToDay', () => {
+  it('takes back what a building came with when the building goes', () => {
+    const rewards = [REWARDS[0], { ...REWARDS[1], gives: ['paint-blue'] }];
+    const state = travelToDay(defaultSave(), 3, rewards, SMALL, first);
+    expect(state.farm.rewards).toContain('paint-blue');
+    state.farm.paint = 'paint-blue';
+    travelToDay(state, 2, rewards, SMALL, first);
+    expect(state.farm.rewards).not.toContain('upgrade-garage');
+    expect(state.farm.rewards).not.toContain('paint-blue');
+    // He was wearing it, so it comes off too.
+    expect(state.farm.paint).toBeNull();
+  });
+
   it('going forward gives every skipped day its one reward', () => {
     const state = travelToDay(defaultSave(), 6, REWARDS, SMALL, first);
     expect(state.days).toBe(6);

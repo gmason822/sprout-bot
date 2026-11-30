@@ -8,7 +8,7 @@ import { isPlaceable, isWorn } from './home.js';
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
 /** Take one reward back off the farm, as if its day had not happened yet. */
-function takeBack(farm, item) {
+function takeBack(farm, item, known) {
   if (!item) return;
   if (isWorn(item)) {
     if (farm[item.type] === item.id) farm[item.type] = null;
@@ -25,6 +25,8 @@ function takeBack(farm, item) {
   // Plain small things repeat and are not in the owned list; everything else is.
   const owned = farm.rewards.indexOf(item.id);
   if (owned >= 0) farm.rewards.splice(owned, 1);
+  // What a building came with goes back with it.
+  for (const id of item.gives ?? []) takeBack(farm, known?.get(id), known);
 }
 
 /**
@@ -42,10 +44,10 @@ export function travelToDay(state, target, rewards, small = [], rng = Math.rando
     const later = farm.log.filter((entry) => entry.day > to);
     farm.log = farm.log.filter((entry) => entry.day <= to);
     // Newest first, so a paint he is wearing comes off before the garage it needs.
-    for (const entry of later.reverse()) takeBack(farm, known.get(entry.id));
+    for (const entry of later.reverse()) takeBack(farm, known.get(entry.id), known);
     const logged = new Set(farm.log.map((entry) => entry.id));
     for (const reward of rewards) {
-      if (reward.type === 'upgrade' && reward.day > to && !logged.has(reward.id)) takeBack(farm, reward);
+      if (reward.type === 'upgrade' && reward.day > to && !logged.has(reward.id)) takeBack(farm, reward, known);
     }
   }
   for (let day = state.days + 1; day <= to; day++) {

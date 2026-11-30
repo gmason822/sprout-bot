@@ -2,7 +2,7 @@
 // Storage can be missing, full or blocked, so every access is wrapped and the
 // game carries on from memory if saving fails.
 
-import { WEAR_TYPES } from './home.js';
+import { WEAR_TYPES, PILE_MAX } from './home.js';
 
 export const SAVE_KEY = 'sproutbot.save.v1';
 export const SAVE_VERSION = 1;
@@ -22,6 +22,8 @@ const defaultFarm = () => ({
   box: [],
   placed: [],
   log: [],
+  harvest: {},
+  balloon: null,
 });
 
 export function defaultSave() {
@@ -119,6 +121,14 @@ function migrateFarm(raw) {
       // Which page of the farm it stands on. Boot checks it against the content.
       .map((p) => ({ item: p.item, x: Math.round(p.x), y: Math.round(p.y), page: typeof p.page === 'string' ? p.page : 'home' }));
   }
+  // Crops picked and not yet taken away: a small count for each.
+  if (isObject(raw.harvest)) {
+    for (const [crop, n] of Object.entries(raw.harvest).slice(0, 12)) {
+      if (Number.isFinite(n) && n > 0) farm.harvest[crop] = int(n, 0, PILE_MAX, 0);
+    }
+  }
+  // Where the balloon has landed. Boot checks that he can still drive there.
+  if (typeof raw.balloon === 'string') farm.balloon = raw.balloon;
   if (Array.isArray(raw.log)) {
     farm.log = raw.log
       .filter((e) => isObject(e) && typeof e.id === 'string' && Number.isFinite(e.day))

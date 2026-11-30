@@ -34,6 +34,7 @@ src/
   scenes/              Boot (loading, then the title screen), Farm (the animals screen), Request, Sunset, Home (the home farm)
     boards/            CountBoard and PickBoard: the two ways of answering a request
     homeUpgrades.js    The home farm's backdrop and each earnable building, with its tap toy
+    dressingRoom.js    What opens from a workshop door: try things on the truck, then keep them
     layout.js, ui.js   Shared positions, colours and small drawing helpers
   systems/
     input.js           Maps touch + keyboard → game actions (see below)
@@ -75,7 +76,7 @@ Scenes listen for **actions**, never raw keys or pointers. The one exception is 
 
 ## Content and data
 - All learnable content lives in `content/*.json`. The formats are documented in `docs/DESIGN.md`. Adding a letter, an item, an animal or a reward must never need a code change.
-- Adding a farm **building** (a big reward) is one builder in `src/scenes/homeUpgrades.js`, which draws it through `add`/`put` and returns what happens when it is tapped (or several `parts`, each with its own tap, like the crop beds), one line in that file's `PLACE` table saying where it stands on its page and how big, plus one entry in `content/rewards.json` with its `page` (and `replaces`, if it is the next stage of another building). A building in the sky has `sky: true` in `PLACE`: it is fixed to the screen and overhead on every page. Every building must do something when tapped, must be large, and must leave the front right of its page clear for the truck and the ends of the road clear for the arrows. A small reward is JSON only: its `page` says where it belongs, and `near` which building it lands beside. Something the truck or robot wears (`WEAR_TYPES` in `src/systems/home.js`: paint, hat, wheels, horn, flag, trailer) is a small reward too; only a new trailer needs a drawing.
+- Adding a farm **building** (a big reward) is one builder in `src/scenes/homeUpgrades.js`, which draws it through `add`/`put` and returns what happens when it is tapped (or several `parts`, each with its own tap, like the crop beds), one line in that file's `PLACE` table saying where it stands on its page and how big, plus one entry in `content/rewards.json` with its `page` (and `replaces`, if it is the next stage of another building). A building in the sky has `sky: true` in `PLACE`: it is fixed to the screen and overhead on every page. One that travels has `pads`, a landing place on each page. Every building must do something when tapped, must be large, and must leave the front right of its page clear for the truck and the ends of the road clear for the arrows. A small reward is JSON only: its `page` says where it belongs, and `near` which building it lands beside. Something the truck or robot wears (`WEAR_TYPES` in `src/systems/home.js`: paint, hat, wheels, horn, flag, trailer) is a small reward too; only a new trailer needs a drawing.
 - Adding a new **skill** is one generator module in `src/skills/`, one entry in `content/skills.json` (with its `icon`), and its id added to the `skills` of the animal whose family it fits in `content/animals.json`. It must not change the scenes. Only a new kind of game needs a new animal.
 - Validate content at boot. Log clear errors to the console, and skip bad items rather than crashing.
 

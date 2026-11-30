@@ -138,40 +138,45 @@ export function trailerPicture(scene, art, width) {
   return scene.add.image(0, -height * 0.11, art).setDisplaySize(width, height);
 }
 
-/** What the farm is wearing of one kind (see WEAR_TYPES in home.js), or undefined. */
-function worn(scene, type) {
+/**
+ * What the farm is wearing of one kind (see WEAR_TYPES in home.js), or undefined.
+ * `wearing` overrides the farm for the kinds it names: it is what is being tried on.
+ */
+function worn(scene, type, wearing = null) {
   const farm = scene.registry.get('state')?.farm ?? {};
   const content = scene.registry.get('content');
-  return [...(content?.rewards ?? []), ...(content?.small ?? [])].find((r) => r.id === farm[type] && r.type === type);
+  const id = wearing && type in wearing ? wearing[type] : farm[type];
+  return [...(content?.rewards ?? []), ...(content?.small ?? [])].find((r) => r.id === id && r.type === type);
 }
 
 /**
  * The robot's truck: a container, so things loaded into it ride along.
  * It wears whatever he has chosen on the farm: paint, a hat, wheels and a flag. The
- * trailer is only hitched on where there is room for it (`trailer: true`).
+ * trailer is only hitched on where there is room for it (`trailer: true`). `wearing`
+ * shows it in something he has not chosen yet (see the dressing room).
  */
-export function makeTruck(scene, x, y, { trailer = false } = {}) {
-  const paint = worn(scene, 'paint');
+export function makeTruck(scene, x, y, { trailer = false, wearing = null } = {}) {
+  const paint = worn(scene, 'paint', wearing);
   const painted = `truck-${paint?.id}`;
   const truck = scene.add.container(x, y).setDepth(5);
-  const towed = trailer ? worn(scene, 'trailer') : null;
+  const towed = trailer ? worn(scene, 'trailer', wearing) : null;
   // The trailer goes on first, so the truck's bed overlaps its hitch.
   if (towed && scene.textures.exists(towed.value)) truck.add(scene.add.image(TRAILER.x, 0, towed.value).setDisplaySize(TRAILER.width, 240));
   truck.add(scene.add.image(0, 0, paint && scene.textures.exists(painted) ? painted : 'truck').setDisplaySize(440, 240));
-  const wheels = worn(scene, 'wheels');
+  const wheels = worn(scene, 'wheels', wearing);
   if (wheels) {
     // Bigger wheels stand on the same ground, so they reach further up, not down.
     const lift = ((wheels.size ?? 1) - 1) * TRUCK_WHEELS.radius;
     for (const wx of TRUCK_WHEELS.x) truck.add(drawWheel(scene, wx, TRUCK_WHEELS.y - lift, wheels, TRUCK_WHEELS.radius));
   }
-  const flag = worn(scene, 'flag');
+  const flag = worn(scene, 'flag', wearing);
   if (flag?.emoji) {
     // The flag flies from a pole at the back of the cab.
     const pole = scene.add.graphics();
     pole.lineStyle(5, 0x5f6b7a, 1).lineBetween(TRUCK_FLAG.x, TRUCK_FLAG.foot, TRUCK_FLAG.x, TRUCK_FLAG.top);
     truck.add([pole, emoji(scene, TRUCK_FLAG.x + 24, TRUCK_FLAG.top + 16, flag.emoji, 46)]);
   }
-  const hat = worn(scene, 'hat');
+  const hat = worn(scene, 'hat', wearing);
   // The hat sits on the robot's head, over the antenna.
   if (hat?.emoji) truck.add(emoji(scene, TRUCK_HAT.x, TRUCK_HAT.y, hat.emoji, 74));
   return truck;

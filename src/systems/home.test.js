@@ -4,6 +4,7 @@ import {
   previousStage, ownedBuildings, isSuperseded, boxFor,
   spotNear, wanders, strollFrom, countingTop,
   buildingsReached, WEAR_TYPES,
+  addHarvest, harvestTotal, clearHarvest, heapOf, PILE_MAX, HEAPS_MAX,
   clampToField, isPlaceable, MAX_THINGS, FIELD,
 } from './home.js';
 
@@ -113,6 +114,14 @@ describe('reconcileFarm', () => {
     f.rewards = ['friend-pig'];
     reconcileFarm(f, rewards, SMALL);
     expect(f.placed[0].page).toBe('home');
+  });
+  it('gives a building he already owns what it now comes with', () => {
+    const rewards = [{ id: 'upgrade-garage', type: 'upgrade', value: 'garage', gives: ['paint-blue', 'paint-gone'] }, ...REWARDS];
+    const f = reconcileFarm(farm({ rewards: ['upgrade-garage'] }), rewards, SMALL);
+    expect(f.rewards).toEqual(['upgrade-garage', 'paint-blue']);
+    expect(f.paint).toBeNull();
+    // A building he does not own gives nothing.
+    expect(reconcileFarm(farm(), rewards, SMALL).rewards).toEqual([]);
   });
   it('drops things that no longer exist', () => {
     const f = farm({ rewards: ['deco-windmill'], box: ['small-gone', 'small-rock'], placed: [{ item: 'gone', x: 1, y: 1 }], paint: 'paint-old', hat: 'hat-straw' });
@@ -232,6 +241,47 @@ describe('countingTop', () => {
   });
   it('never goes past ten', () => {
     expect(countingTop({ 'count:12': seen(1) })).toBe(10);
+  });
+});
+
+describe('the piles of crops', () => {
+  it('grow with each harvest, a pile for each crop', () => {
+    const f = farm();
+    expect(harvestTotal(f)).toBe(0);
+    expect(addHarvest(f, '🥕', 4)).toBe(4);
+    addHarvest(f, '🥕', 4);
+    addHarvest(f, '🌽', 4);
+    expect(f.harvest).toEqual({ '🥕': 8, '🌽': 4 });
+    expect(harvestTotal(f)).toBe(12);
+  });
+  it('keep each crop in a heap of its own, in the order they were first picked', () => {
+    const f = farm();
+    expect(heapOf(f, '🥕')).toBe(0);
+    addHarvest(f, '🥕', 1);
+    expect(heapOf(f, '🥕')).toBe(0);
+    expect(heapOf(f, '🌽')).toBe(1);
+    addHarvest(f, '🌽', 1);
+    addHarvest(f, '🍅', 1);
+    addHarvest(f, '🎃', 1);
+    expect(['🥕', '🌽', '🍅', '🎃'].map((crop) => heapOf(f, crop))).toEqual([0, 1, 2, 3]);
+    // There are only so many heaps: a fifth crop shares the last.
+    expect(heapOf(f, '🍓')).toBe(HEAPS_MAX - 1);
+  });
+  it('stop growing when a pile is full', () => {
+    const f = farm();
+    for (let i = 0; i < 9; i++) addHarvest(f, '🥕', 4);
+    expect(f.harvest['🥕']).toBe(PILE_MAX);
+  });
+  it('are empty once the truck has taken them', () => {
+    const f = farm({ harvest: { '🥕': 8 } });
+    clearHarvest(f);
+    expect(harvestTotal(f)).toBe(0);
+  });
+  it('the balloon comes home if its page is no longer there', () => {
+    const rewards = [{ id: 'upgrade-planter', type: 'upgrade', value: 'planter', page: 'crops' }];
+    const away = reconcileFarm(farm({ rewards: ['upgrade-planter'], balloon: 'crops' }), rewards, SMALL);
+    expect(away.balloon).toBe('crops');
+    expect(reconcileFarm(farm({ balloon: 'crops' }), rewards, SMALL).balloon).toBeNull();
   });
 });
 

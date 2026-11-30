@@ -98,6 +98,11 @@ export function giveDayReward(farm, dayNumber, rewards, small = [], rng = Math.r
   if (reward) {
     farm.rewards.push(reward.id);
     if (isWorn(reward)) farm[reward.type] = reward.id;
+    // A building can come with something to use in it, so its first tap shows what
+    // it is for: the garage arrives with a tin of paint.
+    for (const id of reward.gives ?? []) {
+      if (!farm.rewards.includes(id)) farm.rewards.push(id);
+    }
     // A friend or decoration waits on the shelf for him to place at home.
     if (isPlaceable(reward)) farm.box.push(reward.id);
   } else {

@@ -26,7 +26,7 @@ describe('migrate', () => {
       ...defaultSave(),
       settings: { childName: 'Sam', deliveriesPerDay: 7, volume: 0.5, ttsOnly: true },
       mastery: { 'count:3': { box: 4, seen: 6, correct: 5, lastSeen: 123 } },
-      farm: { rewards: ['friend-duck', 'paint-blue', 'wheels-gold'], paint: 'paint-blue', hat: null, wheels: 'wheels-gold', horn: null, flag: null, trailer: null, box: ['small-tulip', 'small-tulip'], placed: [{ item: 'friend-duck', x: 400, y: 450, page: 'pond' }], log: [{ day: 1, id: 'friend-duck' }, { day: 2, id: 'small-tulip' }] },
+      farm: { rewards: ['friend-duck', 'paint-blue', 'wheels-gold'], paint: 'paint-blue', hat: null, wheels: 'wheels-gold', horn: null, flag: null, trailer: null, box: ['small-tulip', 'small-tulip'], placed: [{ item: 'friend-duck', x: 400, y: 450, page: 'pond' }], log: [{ day: 1, id: 'friend-duck' }, { day: 2, id: 'small-tulip' }], harvest: { '🥕': 8 }, balloon: 'crops' },
       days: 3,
       today: [{ art: 'apple', numeral: 3 }, { art: 'crate', label: 'B' }, { art: 'shape-star', tint: 0xef4444 }, { emoji: '🚗', angle: 90, flipX: true }],
       skillLog: ['count', 'letters'],
@@ -39,7 +39,7 @@ describe('migrate', () => {
     const save = migrate({
       settings: { childName: 42, deliveriesPerDay: 99, volume: 'loud', ttsOnly: 'yes' },
       mastery: { ok: { box: 9, seen: 2, correct: 5 }, junk: 'no', alsoJunk: { box: 'x' } },
-      farm: { rewards: ['a', 'a', 3], paint: 'not-owned', hat: 'a', box: ['x', 7], placed: [{ item: 'x', x: 10.6, y: 20 }, { item: 'y' }, 'junk'], log: [{ day: 2.2, id: 'x' }, { day: 'soon', id: 'y' }, 'junk'] },
+      farm: { rewards: ['a', 'a', 3], paint: 'not-owned', hat: 'a', box: ['x', 7], placed: [{ item: 'x', x: 10.6, y: 20 }, { item: 'y' }, 'junk'], log: [{ day: 2.2, id: 'x' }, { day: 'soon', id: 'y' }, 'junk'], harvest: { '🥕': 99, '🍅': 'lots', '🌽': -2 }, balloon: 7 },
       days: -4,
       bookmark: 'yesterday',
       today: [{ art: 'apple' }, { nope: 1 }, 'x'],
@@ -48,7 +48,7 @@ describe('migrate', () => {
     });
     expect(save.settings).toEqual({ childName: '', deliveriesPerDay: 10, volume: 0.8, ttsOnly: false });
     expect(save.mastery).toEqual({ ok: { box: 5, seen: 2, correct: 2, lastSeen: 0 } });
-    expect(save.farm).toEqual({ rewards: ['a'], paint: null, hat: 'a', wheels: null, horn: null, flag: null, trailer: null, box: ['x'], placed: [{ item: 'x', x: 11, y: 20, page: 'home' }], log: [{ day: 2, id: 'x' }] });
+    expect(save.farm).toEqual({ rewards: ['a'], paint: null, hat: 'a', wheels: null, horn: null, flag: null, trailer: null, box: ['x'], placed: [{ item: 'x', x: 11, y: 20, page: 'home' }], log: [{ day: 2, id: 'x' }], harvest: { '🥕': 8 }, balloon: null });
     expect(save.bookmark).toBeNull();
     expect(save.days).toBe(0);
     expect(save.today).toEqual([{ art: 'apple' }]);

@@ -150,6 +150,21 @@ describe('validateContent', () => {
     expect(errors).toHaveLength(8);
   });
 
+  it('checks what a building comes with', () => {
+    const raw = good();
+    raw.rewards.rewards.push({ id: 'u1', type: 'upgrade', value: 'garage', day: 5, gives: ['paint-blue', 'friend-dog', 'paint-none'] });
+    raw.rewards.small = [
+      { id: 'paint-blue', type: 'paint', value: '#00f', once: true },
+      { id: 'friend-dog', type: 'friend', emoji: '🐶', once: true },
+    ];
+    const { content, errors } = validateContent(raw, GEN);
+    // Only something worn can come with a building: a friend, or a thing that is not there, is dropped.
+    expect(content.rewards.find((r) => r.id === 'u1').gives).toEqual(['paint-blue']);
+    expect(errors).toHaveLength(2);
+    // The file that was read is not changed.
+    expect(raw.rewards.rewards.at(-1).gives).toHaveLength(3);
+  });
+
   it('drops a noise the game cannot make, and keeps the thing', () => {
     const raw = good();
     raw.animals.animals[0].sound = 'cluck';

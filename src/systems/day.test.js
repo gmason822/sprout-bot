@@ -142,6 +142,19 @@ describe('bigRewardFor', () => {
     after.today = [{}];
     expect(endDay(after, rewards, small).gift.id).toBe('friend-pig');
   });
+  it('gives what a building comes with, without putting it on', () => {
+    const rewards = [{ id: 'upgrade-garage', type: 'upgrade', value: 'garage', day: 1, gives: ['paint-blue'] }];
+    const small = [{ id: 'paint-blue', type: 'paint', value: '#00f', once: true, needs: 'garage' }];
+    const state = fresh(0);
+    state.today = [{}];
+    expect(endDay(state, rewards, small).reward.id).toBe('upgrade-garage');
+    expect(state.farm.rewards).toEqual(['upgrade-garage', 'paint-blue']);
+    // He chooses it himself at the garage: that is what shows him what the garage is for.
+    expect(state.farm.paint).toBeNull();
+    // It is his already, so it is never given again as a small thing.
+    state.today = [{}];
+    expect(endDay(state, rewards, small).gift).toBeNull();
+  });
   it('does not depend on the order of the file', () => {
     expect(bigRewardFor([...REWARDS].reverse(), [], 5).id).toBe('upgrade-tent');
   });
