@@ -13,6 +13,9 @@
 import Phaser from 'phaser';
 import { emoji } from './ui.js';
 import { PAGES, PAGE_WIDTH } from '../systems/farmPages.js';
+import {
+  PLOT_COUNT, FIELD_CROP, STAGE, newField, fieldNeeds, plotWants, sowField, waterPlot, harvestPlot, dutyOf, hasWork, nextPlot,
+} from '../systems/field.js';
 
 export const HORIZON = 250;
 // Night is a dark wash over the whole farm, under the shelf and the buttons.
@@ -859,7 +862,7 @@ function moon(scene, { sfx, add, night }) {
   };
 }
 
-// ---------- the yard: vehicles that drive off and do their job ----------
+// ---------- the yard: a field that grows over days, and the vehicles that work it ----------
 
 // How big the vehicles' drawings are shown.
 const VEHICLE = 0.85;
@@ -869,35 +872,445 @@ function vehicle(add, x, art, [width, height], ground) {
   return add.image(x, -(ground - height / 2) * VEHICLE, art).setDisplaySize(width * VEHICLE, height * VEHICLE);
 }
 
-function tractor(scene, { sfx, add, put }) {
-  const reach = 440;
-  // The furrow it ploughs, and what comes up in it. Drawn first, under its wheels.
-  const furrow = add.rectangle(40, -8, reach, 16, 0x6b4423).setOrigin(0, 0.5).setScale(0, 1);
-  const sprouts = Array.from({ length: 6 }, (_, i) => put(80 + i * 72, -26, '🌱', 38).setScale(0));
-  const body = vehicle(add, 0, 'tractor', [240, 200], 191);
-  return {
-    zone: rect(-102, -170, 204, 176),
-    // It ploughs a furrow across the field, seeds come up behind it, and it backs home.
-    tap: oneAtATime(async () => {
-      sfx.engine(2.2);
-      scene.tweens.add({ targets: furrow, scaleX: 1, duration: 2200, ease: 'Sine.inOut' });
-      const rattle = scene.tweens.add({ targets: body, angle: { from: -1.5, to: 1.5 }, duration: 110, yoyo: true, repeat: -1 });
-      await tw(scene, { targets: body, x: reach, duration: 2200, ease: 'Sine.inOut' });
-      for (const [i, sprout] of sprouts.entries()) {
-        sfx.pop(i + 1);
-        await tw(scene, { targets: sprout, scale: 1, duration: 160, ease: 'Back.out' });
+// The field is one long strip of ground, worked in four stretches ("plots") that
+// lie end to end with nothing between them. They are measured from where the
+// tractor parks (see PLACE.tractor).
+const PLOT = { width: 158, height: 140, gap: 0, firstX: -237, y: 92 };
+// The wheat stands in two long rows, three plants to a plot.
+const WHEAT = { rows: [-26, 34], across: [-52, 0, 52] };
+// Where a vehicle's wheels run as it works the field: along the front of the plots,
+// from the left-hand end to the right.
+const ROW = { y: 168, from: -276, to: 284 };
+// The station: the one place where whichever vehicle is on duty stands. All three
+// farming vehicles are placed here (see PLACE), so a tap here is a tap on the station.
+const STATION = rect(-150, -190, 300, 196);
+// A tool that stands in for a vehicle he has not earned yet hangs here.
+const TOOL_Y = -84;
+// The little picture that says what a plot is waiting for sits at the plot's top edge.
+const BADGE_Y = PLOT.y - PLOT.height / 2 + 10;
+// How often a vehicle that is wanted gives a hop.
+const BECKON_MS = 3600;
+
+/**
+ * Drive a vehicle along the front of the field and home again. `rig` is the vehicle,
+ * standing on its wheels at its parking place (0, 0); `origin` is something drawn at
+ * that same place, to measure the wide world against. As it passes each plot,
+ * `each(i)` is called. The vehicles are drawn facing right, so they turn round to
+ * go left.
+ */
+async function workTheField(scene, sfx, rig, origin, field, each) {
+  const m = origin.getWorldTransformMatrix();
+  const mine = (x, y) => ({ x: (x - m.tx) / m.scaleX, y: (y - m.ty) / m.scaleY });
+  const row = field.row();
+  const from = mine(row.from, row.y);
+  const to = mine(row.to, row.y);
+  const drive = async (x, y, ms) => {
+    rig.setScale(x < rig.x ? -1 : 1, 1);
+    sfx.engine(ms / 1000);
+    await tw(scene, { targets: rig, x, y, duration: ms, ease: 'Sine.inOut' });
+    rig.setScale(1, 1);
+  };
+  const rattle = scene.tweens.add({ targets: rig, angle: { from: -1.2, to: 1.2 }, duration: 110, yoyo: true, repeat: -1 });
+  await drive(from.x, from.y, 500 + Math.abs(from.x - rig.x) * 1.3);
+  // Across the field, doing each plot as the front of the vehicle reaches it.
+  const done = new Set();
+  const watch = scene.time.addEvent({
+    delay: 50, loop: true, callback: () => {
+      for (let i = 0; i < field.count; i++) {
+        if (done.has(i) || rig.x + 40 < mine(field.plotX(i), row.y).x) continue;
+        done.add(i);
+        each(i);
       }
-      sfx.beepBoop();
-      sfx.engine(1.8);
-      await tw(scene, { targets: body, x: 0, duration: 1900, ease: 'Sine.inOut' });
-      rattle.stop();
-      body.setAngle(0);
-      await pause(scene, 2200);
-      // The field is smoothed over, ready to be ploughed again.
-      await Promise.all([furrow, ...sprouts].map((thing) => tw(scene, { targets: thing, alpha: 0, duration: 500 })));
-      furrow.setScale(0, 1).setAlpha(1);
-      sprouts.forEach((sprout) => sprout.setScale(0).setAlpha(1));
-    }),
+    },
+  });
+  await drive(to.x, to.y, 2800);
+  watch.remove();
+  await drive(0, 0, 500 + Math.abs(to.x) * 1.3);
+  rattle.stop();
+  rig.setAngle(0);
+}
+
+/**
+ * The field and the tractor that sows it. The field is one long strip of wheat,
+ * worked in four stretches ("plots"), that grows over farm days (the rules are in src/systems/field.js): sown, it sprouts
+ * overnight; then it wants watering on three days, and is ripe the day after the
+ * third. A little picture over each plot says what it is waiting for: a drop
+ * (water me), a moon (nothing to do until tomorrow), or a sparkle (ready to cut).
+ *
+ * Only the tractor is needed. It sows, and watering and cutting are done by tapping
+ * each plot. The water truck and the combine, earned later, each do the whole field
+ * in one go: they reach it through the `field` this returns.
+ * `fieldState` is { get, save }: the field in the save. `load` puts what is cut
+ * into the back of the robot's truck.
+ */
+function tractor(scene, { sfx, add, put, fieldState, load }) {
+  const state = () => fieldState?.get() ?? LOCAL_FIELD;
+  const keep = () => fieldState?.save();
+  const origin = add.graphics();
+  const plotX = (i) => PLOT.firstX + i * (PLOT.width + PLOT.gap);
+
+  // ----- the field -----
+  // It is drawn as one piece, so that it reads as a field and not as the beds of the
+  // Crops page: one strip of earth with furrows running its whole length.
+  const fieldLeft = plotX(0) - PLOT.width / 2;
+  const fieldWidth = PLOT_COUNT * PLOT.width;
+  const fieldTop = PLOT.y - PLOT.height / 2;
+  const ground = add.graphics();
+  ground.fillStyle(0x6b4423, 1).fillRoundedRect(fieldLeft - 8, fieldTop - 8, fieldWidth + 16, PLOT.height + 16, 22);
+  ground.fillStyle(0x9a6a3a, 1).fillRoundedRect(fieldLeft, fieldTop, fieldWidth, PLOT.height, 14);
+  // Watered soil is darker: each plot has its own patch, under the furrows.
+  const patches = Array.from({ length: PLOT_COUNT }, (_, i) => {
+    const wet = add.graphics().setAlpha(0);
+    wet.fillStyle(0x5f3a1a, 1).fillRect(plotX(i) - PLOT.width / 2, fieldTop, PLOT.width, PLOT.height);
+    return wet;
+  });
+  // The dark edge again over the ends, so a wet patch keeps the field's round corners.
+  const rim = add.graphics();
+  rim.lineStyle(8, 0x6b4423, 1).strokeRoundedRect(fieldLeft - 4, fieldTop - 4, fieldWidth + 8, PLOT.height + 8, 18);
+  const furrows = add.graphics();
+  furrows.fillStyle(0x7a4b22, 1);
+  for (const row of WHEAT.rows) furrows.fillRoundedRect(fieldLeft + 12, PLOT.y + row + 16, fieldWidth - 24, 7, 3);
+  furrows.fillRoundedRect(fieldLeft + 12, PLOT.y - 58, fieldWidth - 24, 5, 2);
+
+  const plots = Array.from({ length: PLOT_COUNT }, (_, i) => {
+    const cx = plotX(i);
+    const cy = PLOT.y;
+    // Seed, lying along the rows until it sprouts.
+    const seeds = add.graphics().setAlpha(0);
+    seeds.fillStyle(0xf2d9a0, 1);
+    for (const row of WHEAT.rows) {
+      for (let k = 0; k < 7; k++) seeds.fillCircle(cx - PLOT.width / 2 + 14 + k * 21.6, cy + row + 8, 3.5);
+    }
+    const plants = WHEAT.rows.flatMap((row) => WHEAT.across.map((dx) => put(cx + dx, cy + row, '🌱', 30).setScale(0)));
+    return { cx, cy, wet: patches[i], seeds, plants, badge: null, sway: null, bob: null };
+  });
+
+  /** Draw plot `i` as the save says it is. */
+  const show = (i, pop = false) => {
+    const plot = state().plots[i];
+    const { wet, seeds, plants, badge } = plots[i];
+    wet.setAlpha(plot.watered ? 1 : 0);
+    seeds.setAlpha(plot.stage === STAGE.SOWN ? 1 : 0);
+    // Green and small while it grows; gold and tall when it is ripe.
+    const look = {
+      [STAGE.SPROUT]: ['🌱', 30, 1, null],
+      [STAGE.GROWING]: ['🌿', 38, 1, null],
+      [STAGE.TALL]: ['🌾', 42, 1, 0xb8e986],
+      [STAGE.RIPE]: ['🌾', 52, 1, null],
+    }[plot.stage];
+    plots[i].sway?.stop();
+    plots[i].sway = null;
+    plants.forEach((plant) => {
+      scene.tweens.killTweensOf(plant);
+      plant.setAngle(0).clearTint();
+      if (!look) return plant.setScale(0);
+      plant.setText(look[0]).setFontSize(look[1]).setScale(look[2]);
+      if (look[3]) plant.setTint(look[3]);
+      if (pop) scene.tweens.add({ targets: plant, scale: { from: 0.5, to: look[2] }, duration: 240, ease: 'Back.out' });
+    });
+    if (plot.stage === STAGE.RIPE) {
+      plots[i].sway = scene.tweens.add({ targets: plants, angle: { from: -8, to: 8 }, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    }
+    // What it is waiting for.
+    const wants = plotWants(plot);
+    plots[i].bob?.stop();
+    plots[i].bob = null;
+    badge.setText({ water: '💧', night: '🌙', ready: '✨' }[wants] ?? '').setY(BADGE_Y).setScale(1);
+    if (wants === 'water' || wants === 'ready') {
+      plots[i].bob = scene.tweens.add({ targets: badge, y: badge.y - 10, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    }
+  };
+
+  const drops = (i) => Promise.all([0, 1, 2].map(async (k) => {
+    const drop = put(plots[i].cx - 44 + k * 44, plots[i].cy - PLOT.height / 2 - 36, '💧', 26);
+    await tw(scene, { targets: drop, y: plots[i].cy, alpha: 0.2, delay: k * 90, duration: 380, ease: 'Quad.in' });
+    drop.destroy();
+  }));
+  /** Water plot `i`, if it wants it. `byHand` brings the watering can. */
+  const water = async (i, byHand) => {
+    if (!waterPlot(state(), i)) return false;
+    keep();
+    if (byHand) {
+      const can = wateringCan(add, plots[i].cx + 40, plots[i].cy - PLOT.height / 2 - 20);
+      sfx.splash();
+      await tw(scene, { targets: can, angle: -38, duration: 220, ease: 'Sine.out' });
+      await drops(i);
+      can.destroy();
+    } else {
+      sfx.splash();
+      await drops(i);
+    }
+    sfx.pop(3);
+    show(i);
+    return true;
+  };
+  /** Cut plot `i`, if it is ripe: the wheat hops into the back of the truck. */
+  const cut = async (i) => {
+    if (!harvestPlot(state(), i)) return false;
+    keep();
+    plots[i].sway?.stop();
+    plots[i].bob?.stop();
+    plots[i].badge.setText('');
+    sfx.rustle();
+    // The wheat goes over to the truck one stalk after another, close behind each other.
+    await Promise.all(plots[i].plants.map(async (plant, k) => {
+      const home = { x: plant.x, y: plant.y };
+      const at = load?.spot(FIELD_CROP);
+      const m = origin.getWorldTransformMatrix();
+      const to = at ? { x: (at.x - m.tx) / m.scaleX, y: (at.y - m.ty) / m.scaleY } : { x: home.x, y: home.y - 140 };
+      const wait = k * 130;
+      scene.time.delayedCall(wait, () => sfx.pop(k + 3));
+      plant.setAngle(0);
+      scene.tweens.add({ targets: plant, x: to.x, delay: wait, duration: 440, ease: 'Sine.inOut' });
+      await tw(scene, { targets: plant, y: Math.min(home.y, to.y) - 110, scale: 0.8, delay: wait, duration: 220, ease: 'Quad.out' });
+      await tw(scene, { targets: plant, y: to.y, scale: 0.6, duration: 220, ease: 'Quad.in' });
+      plant.setScale(0).setPosition(home.x, home.y);
+      // A plot fills half a heap, however many stalks are drawn in it.
+      if (k < 4) load?.add(FIELD_CROP);
+    }));
+    show(i);
+    return true;
+  };
+
+  // ----- the tractor, with its seeder hitched on behind -----
+  const seeder = add.graphics();
+  seeder.lineStyle(7, 0x37474f, 1).lineBetween(-96, -34, -128, -34);
+  seeder.fillStyle(0xfdd835, 1).fillPoints([{ x: -190, y: -78 }, { x: -124, y: -78 }, { x: -136, y: -34 }, { x: -178, y: -34 }], true);
+  seeder.lineStyle(4, 0xb28900, 1).strokePoints([{ x: -190, y: -78 }, { x: -124, y: -78 }, { x: -136, y: -34 }, { x: -178, y: -34 }], true);
+  seeder.lineStyle(5, 0x546e7a, 1);
+  for (const x of [-172, -157, -142]) seeder.lineBetween(x, -34, x, -8);
+  seeder.fillStyle(0x263238, 1).fillCircle(-157, -16, 16);
+  seeder.fillStyle(0xfdd835, 1).fillCircle(-157, -16, 6);
+  const rig = add.container(0, 0, [seeder, vehicle(add, 0, 'tractor', [240, 200], 191)]);
+
+  // ----- the tools that stand in for a vehicle he has not earned yet -----
+  const can = wateringCan(add, 0, TOOL_Y).setScale(3).setVisible(false);
+  // A sickle: a crescent blade that comes to a point, on a short wooden handle.
+  const blade = add.graphics();
+  blade.fillStyle(0x8d5a2b, 1).fillRoundedRect(40, 14, 20, 62, 8);
+  blade.lineStyle(4, 0x5b3a1e, 1).strokeRoundedRect(40, 14, 20, 62, 8);
+  const turn = (deg) => (deg * Math.PI) / 180;
+  const crescent = [];
+  // Round the outside, from the handle over the top to the point...
+  for (let deg = 20; deg >= -175; deg -= 13) crescent.push({ x: Math.cos(turn(deg)) * 56, y: Math.sin(turn(deg)) * 56 });
+  // ...and back along the inside, which is a tighter curve, so the blade tapers.
+  for (let deg = -168; deg <= 20; deg += 13) crescent.push({ x: 8 + Math.cos(turn(deg)) * 42, y: 8 + Math.sin(turn(deg)) * 42 });
+  blade.fillStyle(0xcfd8dc, 1).fillPoints(crescent, true);
+  blade.lineStyle(5, 0x546e7a, 1).strokePoints(crescent, true);
+  const sickle = add.container(0, TOOL_Y, [blade]).setScale(1.5).setVisible(false);
+  const tools = { water: can, harvest: sickle };
+
+  // ----- the station: one vehicle, or its tool, is out at a time -----
+  // Who does each job. The tractor sows; the water truck and the combine sign on
+  // when they are earned (`register`), and until then a tool stands in.
+  const crew = {};
+  let out = null;       // what is standing at the station now: a vehicle or a tool
+  let working = false;
+  const homeY = (thing) => (thing === can || thing === sickle ? TOOL_Y : 0);
+  const standIn = (duty) => crew[duty]?.rig ?? tools[duty];
+  /**
+   * Put `next` at the station. The one that was there turns round and drives off to
+   * the left, and then the new one drives in from the left: the digger is on the
+   * right, and nothing should drive through it.
+   */
+  const bring = async (next, animate) => {
+    if (next === out) return;
+    const leaving = out;
+    out = next;
+    if (!animate) {
+      leaving?.setVisible(false);
+      next.setVisible(true).setPosition(0, homeY(next));
+      return;
+    }
+    if (leaving) {
+      scene.tweens.killTweensOf(leaving);
+      const size = Math.abs(leaving.scaleX);
+      leaving.setAngle(0).setScale(-size, size);
+      sfx.engine(0.8);
+      await tw(scene, { targets: leaving, x: -860, duration: 800, ease: 'Sine.in' });
+      leaving.setVisible(false).setScale(size, size).setX(0);
+    }
+    scene.tweens.killTweensOf(next);
+    next.setVisible(true).setPosition(-860, homeY(next)).setAngle(0);
+    sfx.engine(0.9);
+    await tw(scene, { targets: next, x: 0, duration: 900, ease: 'Sine.out' });
+  };
+  /** Whoever the field's job belongs to now comes out. */
+  const refresh = (animate = true) => (working ? null : bring(standIn(dutyOf(state())), animate));
+
+  const rev = async () => {
+    sfx.engine(0.5);
+    await tw(scene, { targets: rig, angle: { from: -3, to: 3 }, duration: 90, yoyo: true, repeat: 3 });
+    rig.setAngle(0);
+  };
+  const sowAll = async () => {
+    const bare = state().plots.map((plot, i) => (plot.stage === STAGE.BARE ? i : -1)).filter((i) => i >= 0);
+    sowField(state());
+    keep();
+    await workTheField(scene, sfx, rig, origin, field, (i) => {
+      if (!bare.includes(i)) return;
+      // The seed is seen going in as the seeder passes.
+      sfx.pop(2 + i);
+      show(i, true);
+      scene.tweens.add({ targets: plots[i].seeds, alpha: { from: 0, to: 1 }, duration: 300 });
+    });
+  };
+  crew.sow = { rig, run: sowAll, idle: rev };
+
+  /** With no vehicle for the job, the tool does one plot each tap. */
+  const byHand = async (duty) => {
+    const tool = tools[duty];
+    const i = nextPlot(state(), duty);
+    if (i < 0) return;
+    const over = { x: plots[i].cx + (duty === 'water' ? 44 : 0), y: plots[i].cy - PLOT.height / 2 - 30 };
+    await tw(scene, { targets: tool, x: over.x, y: over.y, duration: 420, ease: 'Sine.inOut' });
+    if (duty === 'water') {
+      await tw(scene, { targets: tool, angle: -38, duration: 200, ease: 'Sine.out' });
+      await water(i, false);
+    } else {
+      await tw(scene, { targets: tool, angle: { from: -50, to: 40 }, duration: 160, yoyo: true, repeat: 1 });
+      cut(i);
+      await pause(scene, 300);
+    }
+    await tw(scene, { targets: tool, x: 0, y: TOOL_Y, angle: 0, duration: 420, ease: 'Sine.inOut' });
+  };
+  const wobble = (thing) => tw(scene, { targets: thing, angle: { from: -10, to: 10 }, duration: 100, yoyo: true, repeat: 2, onComplete: () => thing.setAngle(0) });
+
+  /** A tap on the station: whoever is out does their job, or says there is none today. */
+  const tapStation = oneAtATime(async () => {
+    if (working) return;
+    const duty = dutyOf(state());
+    const member = crew[duty];
+    working = true;
+    try {
+      if (!hasWork(state())) {
+        sfx.pop(1);
+        await (member ? member.idle() : wobble(tools[duty]));
+      } else if (member) {
+        await member.run();
+      } else {
+        await byHand(duty);
+      }
+    } finally {
+      working = false;
+    }
+    await refresh();
+  });
+
+  // Whoever is out, and has something to do, hops now and then: "tap me".
+  scene.time.addEvent({
+    delay: BECKON_MS, loop: true, callback: () => {
+      if (working || !out || !hasWork(state()) || scene.tweens.isTweening(out)) return;
+      const spark = put(0, -210, '✨', 44);
+      scene.tweens.add({ targets: spark, y: spark.y - 36, alpha: 0, duration: 900, onComplete: () => spark.destroy() });
+      scene.tweens.add({ targets: out, y: homeY(out) - 14, duration: 150, yoyo: true, repeat: 1, ease: 'Quad.out' });
+    },
+  });
+  // What each plot is waiting for, at the top of the plot. They are drawn last, so
+  // that whatever is at the station never hides one.
+  plots.forEach((plot) => { plot.badge = put(plot.cx, BADGE_Y, '', 40); });
+
+  const field = {
+    count: PLOT_COUNT,
+    needs: () => fieldNeeds(state()),
+    wants: (i) => plotWants(state().plots[i]),
+    /** The line the vehicles drive along, and each plot's place on it, in the wide world. */
+    row: () => {
+      const m = origin.getWorldTransformMatrix();
+      return { from: m.tx + ROW.from * m.scaleX, to: m.tx + ROW.to * m.scaleX, y: m.ty + ROW.y * m.scaleY };
+    },
+    plotX: (i) => {
+      const m = origin.getWorldTransformMatrix();
+      return m.tx + plotX(i) * m.scaleX;
+    },
+    water: (i) => water(i, false),
+    cut,
+    /** A vehicle signs on for a job: `job` is 'water' or 'harvest', `member` is { rig, run, idle }. */
+    register: (job, member) => {
+      crew[job] = member;
+      member.rig.setVisible(false);
+      tools[job].setVisible(false);
+      if (out === tools[job]) out = null;
+      refresh(false);
+    },
+    tap: tapStation,
+    /** A vehicle that has just been built drives in and shows itself, whatever the job of the day is. */
+    showOff: async (job) => {
+      const member = crew[job];
+      if (!member || working) return;
+      working = true;
+      await bring(member.rig, true);
+      await member.idle();
+      await pause(scene, 900);
+      working = false;
+      await refresh();
+    },
+  };
+
+  for (let i = 0; i < PLOT_COUNT; i++) show(i);
+  rig.setVisible(false);
+  refresh(false);
+
+  return {
+    zone: STATION,
+    field,
+    parts: [
+      // The station: whoever is out does their job.
+      { zone: STATION, tap: tapStation },
+      // Each plot: water it, or cut it, by hand.
+      ...plots.map((plot, i) => ({
+        zone: rect(plot.cx - PLOT.width / 2, plot.cy - PLOT.height / 2, PLOT.width, PLOT.height),
+        tap: oneAtATime(async () => {
+          const wants = plotWants(state().plots[i]);
+          if (wants === 'water') {
+            await water(i, true);
+            return refresh();
+          }
+          if (wants === 'ready') {
+            await cut(i);
+            return refresh();
+          }
+          if (wants === 'night') {
+            // Nothing to do until tomorrow: the moon says so.
+            sfx.pop(1);
+            return wobble(plot.badge);
+          }
+          // Bare ground is the tractor's job: it gives a hop to say so.
+          sfx.pop(2);
+          return working || out !== rig ? null : tw(scene, { targets: rig, y: -16, duration: 150, yoyo: true, repeat: 1, ease: 'Quad.out' });
+        }),
+      })),
+    ],
+  };
+}
+
+// A field to draw if there is no save to keep one in.
+const LOCAL_FIELD = newField();
+
+/**
+ * The water truck: it waters every plot that wants it, in one drive along the field.
+ * It stands at the station only while watering is the field's job.
+ */
+function tanker(scene, { sfx, add, put, field }) {
+  const origin = add.graphics();
+  const rig = add.container(0, 0, [vehicle(add, 0, 'tanker', [260, 200], 191)]);
+  const f = field?.();
+  // With nothing to water, it squirts a little into the air instead.
+  const squirt = async () => {
+    sfx.splash();
+    await Promise.all([0, 1, 2, 3, 4].map(async (k) => {
+      const drop = put(-70 + k * 12, -150, '💧', 24);
+      await tw(scene, { targets: drop, x: drop.x - 60 + k * 30, y: -230 + Math.abs(k - 2) * 20, duration: 350, ease: 'Quad.out' });
+      await tw(scene, { targets: drop, y: -20, alpha: 0, duration: 420, ease: 'Quad.in' });
+      drop.destroy();
+    }));
+  };
+  f?.register('water', { rig, run: () => workTheField(scene, sfx, rig, origin, f, (i) => { f.water(i); }), idle: squirt });
+  return {
+    zone: STATION,
+    tap: () => (f ? f.tap() : squirt()),
+    // When it is first built it drives in and shows itself, whatever the day's job is.
+    demo: () => (f ? f.showOff('water') : squirt()),
   };
 }
 
@@ -905,37 +1318,42 @@ function tractor(scene, { sfx, add, put }) {
 const BURIED = ['🦴', '💎', '🥔', '🪱', '👢', '🪙', '🥕'];
 
 function digger(scene, { sfx, add, put }) {
-  const spot = { x: 150, y: 12 };   // where it digs
-  const heap = { x: 222, y: 14 };   // where the earth goes
+  // It stands at the right-hand side of the yard and faces left, so it digs towards
+  // the middle. Its drawing faces right, so everything here is the mirror of that.
+  const spot = { x: -140, y: 12 };   // where it digs
+  const heap = { x: -196, y: 14 };   // where the earth goes
   const hole = add.ellipse(spot.x, spot.y, 76, 26, 0x3b2414).setScale(0);
-  const mound = add.ellipse(heap.x, heap.y, 80, 56, 0x8d5a2b).setOrigin(0.5, 1).setScale(0);
-  const body = vehicle(add, 0, 'digger', [200, 180], 176);
+  const mound = add.ellipse(heap.x, heap.y, 66, 50, 0x8d5a2b).setOrigin(0.5, 1).setScale(0);
+  const body = vehicle(add, 0, 'digger', [200, 180], 176).setFlipX(true);
   // The arm is one stiff piece that swings on the body: boom, stick and bucket.
-  const joint = { x: (150 - 100) * VEHICLE, y: body.y + (70 - 90) * VEHICLE };
+  const joint = { x: -(150 - 100) * VEHICLE, y: body.y + (70 - 90) * VEHICLE };
   const arm = add.graphics();
   arm.lineStyle(16, 0x8d6e00, 1).lineBetween(0, 0, 62, -58).lineBetween(62, -58, 104, 14);
   arm.lineStyle(10, 0xfbc02d, 1).lineBetween(0, 0, 62, -58).lineBetween(62, -58, 104, 14);
   arm.fillStyle(0x455a64, 1).fillCircle(62, -58, 9);
   arm.fillStyle(0x546e7a, 1).fillPoints([{ x: 88, y: 10 }, { x: 122, y: 10 }, { x: 116, y: 40 }, { x: 96, y: 44 }, { x: 84, y: 30 }], true);
   arm.lineStyle(4, 0x263238, 1).strokePoints([{ x: 88, y: 10 }, { x: 122, y: 10 }, { x: 116, y: 40 }, { x: 96, y: 44 }, { x: 84, y: 30 }], true);
-  const swing = add.container(joint.x, joint.y, [arm]).setAngle(-18);
+  // Mirrored, the arm turns the other way to come down.
+  const UP = 18;
+  const DOWN = -26;
+  const swing = add.container(joint.x, joint.y, [arm]).setScale(-1, 1).setAngle(UP);
   return {
-    zone: rect(-90, -158, 230, 168),
+    zone: rect(-140, -158, 230, 168),
     // Three scoops: the hole gets deeper and the heap higher. Then something it has
     // dug up pops out, and the earth goes back.
     tap: oneAtATime(async () => {
       for (let scoop = 1; scoop <= 3; scoop++) {
         sfx.engine(0.35);
-        await tw(scene, { targets: swing, angle: 26, duration: 380, ease: 'Sine.in' });
+        await tw(scene, { targets: swing, angle: DOWN, duration: 380, ease: 'Sine.in' });
         sfx.thud();
         scene.tweens.add({ targets: hole, scale: scoop / 3, duration: 200 });
         // Earth flies from the bucket to the heap.
         for (let i = 0; i < 5; i++) {
-          const clod = add.circle(spot.x - 10 + i * 5, spot.y - 6, 6, 0x8d5a2b);
-          scene.tweens.add({ targets: clod, x: heap.x - 16 + i * 8, duration: 420, delay: i * 40, ease: 'Sine.inOut' });
+          const clod = add.circle(spot.x + 10 - i * 5, spot.y - 6, 6, 0x8d5a2b);
+          scene.tweens.add({ targets: clod, x: heap.x + 16 - i * 8, duration: 420, delay: i * 40, ease: 'Sine.inOut' });
           scene.tweens.add({ targets: clod, y: spot.y - 80, duration: 210, delay: i * 40, yoyo: true, ease: 'Quad.out', onComplete: () => clod.destroy() });
         }
-        await tw(scene, { targets: swing, angle: -18, duration: 420, ease: 'Sine.out' });
+        await tw(scene, { targets: swing, angle: UP, duration: 420, ease: 'Sine.out' });
         scene.tweens.add({ targets: mound, scale: scoop / 3, duration: 200, ease: 'Back.out' });
       }
       const find = put(spot.x, spot.y - 6, BURIED[Math.floor(Math.random() * BURIED.length)], 50).setScale(0);
@@ -949,53 +1367,25 @@ function digger(scene, { sfx, add, put }) {
   };
 }
 
-function combine(scene, { sfx, add, put }) {
-  const first = 150;   // the first tuft of wheat, measured from where the combine parks
-  const step = 50;
-  const tufts = 8;
-  // Stubble, where the wheat stands.
-  const g = add.graphics();
-  g.fillStyle(0xd9a93a, 1).fillRoundedRect(first - 34, -22, (tufts - 1) * step + 68, 26, 12);
-  const wheat = Array.from({ length: tufts }, (_, i) => put(first + i * step, -34, '🌾', 50));
-  const bales = [2, 5].map((i) => add.image(first + i * step, -24, 'haybale').setDisplaySize(58, 58).setScale(0));
-  const baleScale = 58 / 420;
-  const body = vehicle(add, 0, 'combine', [300, 220], 210);
-  const reach = first + (tufts - 1) * step - 60;
-  // The header is at the front; a tuft is cut as the header reaches it.
-  const header = 118;
+/**
+ * The combine harvester: it cuts every ripe plot, in one drive along the field. It
+ * stands at the station only while there is wheat to cut.
+ */
+function combine(scene, { sfx, add, put, field }) {
+  const origin = add.graphics();
+  const rig = add.container(0, 0, [vehicle(add, 0, 'combine', [300, 220], 210)]);
+  const f = field?.();
+  // With nothing ripe, it rumbles and shakes where it stands.
+  const rumble = async () => {
+    sfx.engine(0.7);
+    await tw(scene, { targets: rig, angle: { from: -2.5, to: 2.5 }, duration: 90, yoyo: true, repeat: 5 });
+    rig.setAngle(0);
+  };
+  f?.register('harvest', { rig, run: () => workTheField(scene, sfx, rig, origin, f, (i) => { f.cut(i); }), idle: rumble });
   return {
-    zone: rect(-128, -188, 256, 194),
-    // It drives through the wheat, cutting it and leaving bales behind, comes back,
-    // and the wheat grows again.
-    tap: oneAtATime(async () => {
-      sfx.engine(3);
-      const rattle = scene.tweens.add({ targets: body, angle: { from: -1, to: 1 }, duration: 110, yoyo: true, repeat: -1 });
-      const cut = new Set();
-      const mow = scene.time.addEvent({
-        delay: 60, loop: true, callback: () => wheat.forEach((tuft, i) => {
-          if (cut.has(i) || body.x + header < tuft.x) return;
-          cut.add(i);
-          sfx.rustle();
-          scene.tweens.add({ targets: tuft, scale: 0, duration: 140 });
-        }),
-      });
-      await tw(scene, { targets: body, x: reach, duration: 3000, ease: 'Sine.inOut' });
-      mow.remove();
-      for (const [i, bale] of bales.entries()) {
-        sfx.pop(i + 3);
-        await tw(scene, { targets: bale, scale: baleScale, duration: 220, ease: 'Back.out' });
-      }
-      await pause(scene, 500);
-      sfx.engine(2.2);
-      body.setFlipX(true);
-      await tw(scene, { targets: body, x: 0, duration: 2300, ease: 'Sine.inOut' });
-      body.setFlipX(false);
-      rattle.stop();
-      body.setAngle(0);
-      await pause(scene, 1200);
-      await Promise.all(bales.map((bale) => tw(scene, { targets: bale, scale: 0, duration: 300 })));
-      for (const tuft of wheat) await tw(scene, { targets: tuft, scale: 1, duration: 130, ease: 'Back.out' });
-    }),
+    zone: STATION,
+    tap: () => (f ? f.tap() : rumble()),
+    demo: () => (f ? f.showOff('harvest') : rumble()),
   };
 }
 
@@ -1269,7 +1659,7 @@ function raincloud(scene, { sfx, add, put, water }) {
 const UPGRADES = {
   tent, cabin, farmhouse, bighouse,
   fence, barn, silo, windmill, tree, garage, workshop, depot, coop, pigpen, stables,
-  dock, boat, tractor, digger, combine, balloon, moon,
+  dock, boat, tractor, tanker, digger, combine, balloon, moon,
   pond, planter, garden, field, bigfield, well, beehive, scarecrow, raincloud,
 };
 
@@ -1324,19 +1714,21 @@ const PLACE = {
   // the page it is built on.
   balloon: {
     anchor: [0, 0], at: [520, 540], scale: 1.2,
-    pads: { pond: [950, 380], animals: [1192, 374], home: [520, 540], crops: [1160, 374], yard: [1196, 376] },
+    pads: { pond: [950, 380], animals: [1192, 374], home: [520, 540], crops: [1160, 374], yard: [96, 380] },
   },
   // The moon is in the sky: fixed to the screen (`sky`), so it is overhead on every
   // page, and `at` is a place on the screen, not on a page. It is at the top left,
   // because the top right is where the sun and the parent gate are, and it stays
   // bright at night.
   moon: { anchor: [0, 0], at: [112, 92], scale: 1, depth: NIGHT_DEPTH + 10, sky: true },
-  // The yard. Each vehicle is placed by where its wheels stand when it is parked: the
-  // digger and the combine with its wheat along the back, and the tractor in front,
-  // with the whole field to plough.
-  digger: { anchor: [0, 0], at: [250, 376], scale: 1 },
-  combine: { anchor: [0, 0], at: [600, 376], scale: 1 },
-  tractor: { anchor: [0, 0], at: [255, 545], scale: 1 },
+  // The yard. The three farming vehicles share one place, the station behind the
+  // field, where only the one whose job it is stands (see `tractor`). The field's
+  // plots are drawn by the tractor (see PLOT), which is the vehicle that brings the
+  // field with it. The digger is a toy of its own, over at the right.
+  tractor: { anchor: [0, 0], at: [476, 376], scale: 1 },
+  tanker: { anchor: [0, 0], at: [476, 376], scale: 1 },
+  combine: { anchor: [0, 0], at: [476, 376], scale: 1 },
+  digger: { anchor: [0, 0], at: [1096, 376], scale: 1 },
 };
 
 export const UPGRADE_IDS = Object.keys(UPGRADES).filter((id) => PLACE[id]);
@@ -1363,7 +1755,7 @@ function addInto(scene, layer) {
  * grown, shrunk or nudged as a unit. `parts` are its tap targets, each { zone, tap }:
  * most buildings have one, and a builder with several returns its own `parts`. `tap`
  * shows what the building does (its first part). `api` is { sfx, openWardrobe, water,
- * count, countTop, night, travel, load } (see Home.js),
+ * count, countTop, night, travel, load, fieldState, field } (see Home.js),
  * and `left` is where its page starts in the wide world. Something in the sky is
  * fixed to the screen instead: it comes back with `sky` set and belongs to no page.
  * `page` is the page it is on, which matters only to something that travels.
@@ -1397,7 +1789,8 @@ export function buildUpgrade(scene, id, api, pageLeft = 0, page = null) {
   );
   const parts = (built.parts ?? [{ zone: built.zone, tap: built.tap }]).map((part) => ({ zone: toWorld(part.zone), tap: part.tap }));
   // A building is tapped in front of itself but behind anything he has placed.
-  return { id, pivot, zone: toWorld(built.zone), depth: depth + 0.5, scale, parts, tap: parts[0].tap, water: built.water, sky };
+  // `tap` is what it does when it is first built, to show what it is for.
+  return { id, pivot, zone: toWorld(built.zone), depth: depth + 0.5, scale, parts, tap: built.demo ?? parts[0].tap, water: built.water, field: built.field, sky };
 }
 
 /** Is this upgrade in the sky, fixed to the screen and over every page? */

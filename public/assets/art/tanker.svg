@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 200">
+  <!-- The water truck faces right. Its wheels stand on y = 191. -->
+  <!-- spray bar at the back -->
+  <path d="M26 150 H10 V170" fill="none" stroke="#546e7a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="2" y="166" width="16" height="10" rx="4" fill="#37474f"/>
+  <!-- filler cap -->
+  <rect x="78" y="46" width="34" height="16" rx="5" fill="#607d8b" stroke="#37474f" stroke-width="4"/>
+  <!-- tank -->
+  <rect x="22" y="58" width="150" height="94" rx="42" fill="#4fc3f7" stroke="#0277bd" stroke-width="5"/>
+  <path d="M46 80 H128" stroke="#b3e5fc" stroke-width="10" stroke-linecap="round"/>
+  <path d="M70 58 V152 M124 58 V152" stroke="#0288d1" stroke-width="4"/>
+  <!-- a big drop, so it is plain what is inside -->
+  <path d="M97 96 C86 112 84 124 97 128 C110 124 108 112 97 96 Z" fill="#e1f5fe" stroke="#0277bd" stroke-width="3" stroke-linejoin="round"/>
+  <!-- cab -->
+  <path d="M172 152 V70 C172 62 178 56 186 56 H222 C234 56 244 66 246 78 L250 112 V152 Z" fill="#26a69a" stroke="#00695c" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M186 68 H222 C228 68 233 73 234 79 L238 106 H186 Z" fill="#d6f1ff" stroke="#00695c" stroke-width="5" stroke-linejoin="round"/>
+  <!-- headlight -->
+  <rect x="242" y="118" width="12" height="18" rx="5" fill="#ffeb3b" stroke="#b28900" stroke-width="3"/>
+  <!-- chassis -->
+  <rect x="18" y="146" width="236" height="20" rx="8" fill="#37474f" stroke="#1c262b" stroke-width="4"/>
+  <!-- wheels -->
+  <circle cx="66" cy="162" r="29" fill="#263238" stroke="#111" stroke-width="5"/>
+  <circle cx="66" cy="162" r="12" fill="#b0bec5" stroke="#5f6b7a" stroke-width="4"/>
+  <circle cx="206" cy="162" r="29" fill="#263238" stroke="#111" stroke-width="5"/>
+  <circle cx="206" cy="162" r="12" fill="#b0bec5" stroke="#5f6b7a" stroke-width="4"/>
+</svg>

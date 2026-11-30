@@ -3,6 +3,7 @@
 // game carries on from memory if saving fails.
 
 import { WEAR_TYPES, PILE_MAX } from './home.js';
+import { newField, migrateField } from './field.js';
 
 export const SAVE_KEY = 'sproutbot.save.v1';
 export const SAVE_VERSION = 1;
@@ -24,6 +25,8 @@ const defaultFarm = () => ({
   log: [],
   harvest: {},
   balloon: null,
+  // The Yard's field of wheat, which grows over farm days (see field.js).
+  field: newField(),
 });
 
 export function defaultSave() {
@@ -127,6 +130,7 @@ function migrateFarm(raw) {
       if (Number.isFinite(n) && n > 0) farm.harvest[crop] = int(n, 0, PILE_MAX, 0);
     }
   }
+  farm.field = migrateField(raw.field);
   // Where the balloon has landed. Boot checks that he can still drive there.
   if (typeof raw.balloon === 'string') farm.balloon = raw.balloon;
   if (Array.isArray(raw.log)) {

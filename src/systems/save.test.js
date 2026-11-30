@@ -1,3 +1,4 @@
+import { newField } from './field.js';
 import { describe, it, expect } from 'vitest';
 import { createStore, migrate, defaultSave, SAVE_KEY } from './save.js';
 
@@ -26,7 +27,7 @@ describe('migrate', () => {
       ...defaultSave(),
       settings: { childName: 'Sam', deliveriesPerDay: 7, volume: 0.5, ttsOnly: true },
       mastery: { 'count:3': { box: 4, seen: 6, correct: 5, lastSeen: 123 } },
-      farm: { rewards: ['friend-duck', 'paint-blue', 'wheels-gold'], paint: 'paint-blue', hat: null, wheels: 'wheels-gold', horn: null, flag: null, trailer: null, box: ['small-tulip', 'small-tulip'], placed: [{ item: 'friend-duck', x: 400, y: 450, page: 'pond' }], log: [{ day: 1, id: 'friend-duck' }, { day: 2, id: 'small-tulip' }], harvest: { '🥕': 8 }, balloon: 'crops' },
+      farm: { rewards: ['friend-duck', 'paint-blue', 'wheels-gold'], paint: 'paint-blue', hat: null, wheels: 'wheels-gold', horn: null, flag: null, trailer: null, box: ['small-tulip', 'small-tulip'], placed: [{ item: 'friend-duck', x: 400, y: 450, page: 'pond' }], log: [{ day: 1, id: 'friend-duck' }, { day: 2, id: 'small-tulip' }], harvest: { '🥕': 8 }, balloon: 'crops', field: { day: 4, plots: [{ stage: 2, watered: true }, { stage: 5, watered: false }, { stage: 0, watered: false }, { stage: 1, watered: false }] } },
       days: 3,
       today: [{ art: 'apple', numeral: 3 }, { art: 'crate', label: 'B' }, { art: 'shape-star', tint: 0xef4444 }, { emoji: '🚗', angle: 90, flipX: true }],
       skillLog: ['count', 'letters'],
@@ -48,7 +49,7 @@ describe('migrate', () => {
     });
     expect(save.settings).toEqual({ childName: '', deliveriesPerDay: 10, volume: 0.8, ttsOnly: false });
     expect(save.mastery).toEqual({ ok: { box: 5, seen: 2, correct: 2, lastSeen: 0 } });
-    expect(save.farm).toEqual({ rewards: ['a'], paint: null, hat: 'a', wheels: null, horn: null, flag: null, trailer: null, box: ['x'], placed: [{ item: 'x', x: 11, y: 20, page: 'home' }], log: [{ day: 2, id: 'x' }], harvest: { '🥕': 8 }, balloon: null });
+    expect(save.farm).toEqual({ rewards: ['a'], paint: null, hat: 'a', wheels: null, horn: null, flag: null, trailer: null, box: ['x'], placed: [{ item: 'x', x: 11, y: 20, page: 'home' }], log: [{ day: 2, id: 'x' }], harvest: { '🥕': 8 }, balloon: null, field: newField() });
     expect(save.bookmark).toBeNull();
     expect(save.days).toBe(0);
     expect(save.today).toEqual([{ art: 'apple' }]);

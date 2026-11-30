@@ -187,39 +187,53 @@ So that the buildings are not mistaken for scenery, they are drawn large, and ev
 | 3 | Planter box (the first crops) | Crops | One bed to water, grow, ripen and pick |
 | 5 | Hen house | Animals | A hen lays eggs, counted aloud, and they hatch. Its feeder brings two hens out to peck |
 | 8 | Garage (the first workshop) | Home | The door rolls up and his paints and hats come out to choose from |
-| 11 | Tractor | Yard | It ploughs a furrow across the field, seeds come up behind it, and it backs home |
+| 11 | Tractor, with its field | Yard | It sows every bare plot of the field |
 | 14 | Vegetable patch (replaces the planter) | Crops | Two beds: carrots and tomatoes |
 | 17 | Pig pen | Animals | The mud: the pigs roll until they are brown. The trough: they eat |
 | 20 | Workshop (replaces the garage) | Home | A second door: wheels, horns and flags |
 | 23 | Fence and gate | Home | The gate swings open or shut |
-| 26 | Barn | Animals | The doors open and the cow comes out and moos. Her hay bale brings her out to eat |
-| 29 | Pond | Pond | A fish jumps and splashes |
-| 32 | Digger | Yard | Three scoops: a hole, a heap of earth, and then something it has dug up pops out |
+| 26 | Water truck | Yard | It waters every plot that wants it, in one drive |
+| 29 | Barn | Animals | The doors open and the cow comes out and moos. Her hay bale brings her out to eat |
+| 32 | Pond | Pond | A fish jumps and splashes |
 | 35 | Hot-air balloon (rainbow striped) | Home first, then wherever it flies | The burner roars and it flies to the page next door and lands there |
 | 38 | Scarecrow | Crops | It wobbles and the crow flaps off, then sneaks back |
 | 41 | Cabin (replaces the tent) | Home | Lights go on or off, the door opens, the chimney smokes |
-| 44 | Corn field (replaces the patch) | Crops | Three beds: corn as well |
-| 47 | Stables | Animals | The half-doors swing and two horses neigh. Their bucket of apples brings them trotting out |
-| 50 | Dock | Pond | A pier out over the water. The frog leaps off the end, swims about and climbs back up |
-| 53 | Depot (replaces the workshop) | Home | A third door: trailers |
-| 56 | Moon | Sky | Night falls over the whole farm, with stars. Tapped again, it is day |
-| 59 | Windmill | Crops | The sails spin fast, then settle |
-| 62 | Combine harvester | Yard | It drives through the wheat, cutting it and leaving bales, and the wheat grows again |
-| 65 | Apple tree | Home | It shakes and apples drop and bounce |
-| 68 | Rain cloud | Crops | It rains on the beds, which all grow a step, then a rainbow comes out |
-| 71 | Boat | Pond | It sails across the pond, turns round and sails back |
-| 74 | Well | Home | The bucket goes down, splashes and comes up |
-| 77 | Silo | Crops | Grain pours out and two birds fly down for it |
-| 80 | Farmhouse (replaces the cabin, adds a path) | Home | Lights, door and chimney |
-| 83 | Big fields (replaces the corn field) | Crops | Four beds, with pumpkins, and wheat along the back |
-| 86 | Beehive | Crops | Bees fly out, loop around and come home |
-| 89 | Big farmhouse (replaces the farmhouse) | Home | Lights window by window, door, chimney, a flag |
+| 44 | Combine harvester | Yard | It cuts every ripe plot, in one drive |
+| 47 | Corn field (replaces the patch) | Crops | Three beds: corn as well |
+| 50 | Stables | Animals | The half-doors swing and two horses neigh. Their bucket of apples brings them trotting out |
+| 53 | Dock | Pond | A pier out over the water. The frog leaps off the end, swims about and climbs back up |
+| 56 | Depot (replaces the workshop) | Home | A third door: trailers |
+| 59 | Moon | Sky | Night falls over the whole farm, with stars. Tapped again, it is day |
+| 62 | Digger | Yard | Three scoops: a hole, a heap of earth, and then something it has dug up pops out |
+| 65 | Windmill | Crops | The sails spin fast, then settle |
+| 68 | Apple tree | Home | It shakes and apples drop and bounce |
+| 71 | Rain cloud | Crops | It rains on the beds, which all grow a step, then a rainbow comes out |
+| 74 | Boat | Pond | It sails across the pond, turns round and sails back |
+| 77 | Well | Home | The bucket goes down, splashes and comes up |
+| 80 | Silo | Crops | Grain pours out and two birds fly down for it |
+| 83 | Farmhouse (replaces the cabin, adds a path) | Home | Lights, door and chimney |
+| 86 | Big fields (replaces the corn field) | Crops | Four beds, with pumpkins, and wheat along the back |
+| 89 | Beehive | Crops | Bees fly out, loop around and come home |
+| 92 | Big farmhouse (replaces the farmhouse) | Home | Lights window by window, door, chimney, a flag |
 
 **The balloon travels.** It stands on the ground on one page at a time, on that page's pad (`pads` in the `PLACE` table). Tapping it lights the burner; it rises, flies to the page next door and lands on the pad there. It keeps going the same way from page to page and turns round at the last one. It is part of the wide farm, so he can drive after it and watch it come down, and the arrow that way shows a balloon while it is somewhere else. Where it has landed is kept in the save.
 
 **The moon is over every page.** It is fixed to the screen, not to a page (`sky: true` in the `PLACE` table), so it is overhead wherever he drives. At the top left, it is a switch: tapping it brings night down over the whole farm (a dark wash, with stars in the sky and the sun gone), and tapping it again brings the day back. The shelf, the arrows and the buttons stay bright at night. Night is not kept: every visit starts in daylight. The moon is at the top left because the top right belongs to the sun and the parent gate.
 
-**The yard is for vehicles.** The tractor, the digger and the combine harvester are parked there, each a drawing of its own, and each drives off and does its job when tapped: the tractor ploughs, the digger digs something up (a different thing each time), and the combine cuts its strip of wheat. Everything they do undoes itself afterwards, so each is always ready for another go.
+**The yard is a field that grows over farm days.** This is the one place on the farm where things take time, and the time is finished farm days: helping the animals is what makes the wheat grow. The field is one long strip of earth with the wheat in two long rows, drawn as one piece so that it does not look like the beds of the Crops page. It is worked in four stretches lying end to end ("plots" in `src/systems/field.js`), kept in the save:
+
+1. **Sown.** The tractor, which arrives with a seeder and brings the field with it, sows every bare plot in one drive.
+2. **Sprouted,** the next day, by itself.
+3. **Watered on three days.** Each plot is bigger the day after it was watered. A plot that is not watered simply waits; nothing is ever lost.
+4. **Ripe,** the day after the third watering, and ready to cut. What is cut hops into the back of the robot's truck as a heap of wheat, like the crops.
+
+A little picture at the top of each plot says what it is waiting for: a drop (water me), a moon (nothing to do until tomorrow), a sparkle (ready). Bare ground has none: that is the tractor's job, and tapping it makes the tractor hop.
+
+**One vehicle is out at a time.** Behind the field is the station, and only whoever the field's job belongs to stands there, so there is never a line of vehicles to choose from: the tractor while there is bare ground to sow (and for the rest of the day it was sown), the waterer from the next day, and the harvester once anything is ripe. When the job changes, one turns round and drives off to the left and the next drives in from the left. Ripe wheat is cut first, then bare ground is sown, then what is thirsty is watered (`dutyOf` in `field.js`).
+
+**Only the tractor is needed.** Until he has earned the vehicle for a job, its tool stands at the station instead: a watering can for watering, a sickle for cutting. A vehicle does the whole field in one tap; a tool does one plot each tap. Tapping a plot itself always works too. Whatever is at the station hops with a sparkle every few seconds while it has work, and with nothing to do until tomorrow it just revs, squirts or wobbles. A vehicle that has just been earned drives in and shows itself once, whatever the day's job is.
+
+**The digger** is a toy of its own, at the right-hand side of the yard: three scoops, and something it has dug up pops out.
 
 **The workshop is where the truck is dressed.** It grows in three stages, and each adds a roller door with a sign over it. Each stage arrives with something behind its new door (`gives` in `rewards.json`: the garage comes with a tin of blue paint), so the first tap already shows what the building is for. Tapping a door rolls it up and opens the dressing room on what is behind it:
 - 🎨 **paint and hats** (from the garage on);

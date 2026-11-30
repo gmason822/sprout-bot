@@ -48,6 +48,7 @@ src/
     sky.js             The time of day: where the sun is and what colour the world is
     home.js            Home-farm rules: earning, the gift box, placing, wearing, building stages
     farmPages.js       The home farm's pages: their order, which are open, what belongs where
+    field.js           The Yard's field of wheat: sown, watered and grown over farm days
     dayTravel.js       The parent's day control: jump to any day, and put his real farm back
     tryGame.js         The parent's "try a game": one chosen game, with nothing recorded
     customAudio.js     A parent's own audio, kept on the device: the clip store and tidying a recording

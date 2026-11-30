@@ -5,6 +5,7 @@ import {
   spotNear, wanders, strollFrom, countingTop, addHarvest, clearHarvest, harvestTotal, heapOf, PILE_MAX,
 } from '../systems/home.js';
 import { numberWord } from '../skills/count.js';
+import { growField } from '../systems/field.js';
 import { PAGES, HOME_PAGE, pageOf, pageX, farmPages, neighbour, livesOn, directionTo, nextStop } from '../systems/farmPages.js';
 import { drawHomeBackdrop, buildUpgrade, upgradeSpot, isSky, travels, depthAt, NIGHT_DEPTH } from './homeUpgrades.js';
 import { makeTruck, makeGoButton, makeConfetti, emoji, tween, wait, popNumber, soundHorn, TRAILER } from './ui.js';
@@ -129,6 +130,11 @@ export class Home extends Phaser.Scene {
       },
     };
     this.load = [];
+    // The Yard's field: a new farm day has come, so what was sown or watered has grown.
+    growField(this.farm.field, this.state.days);
+    this.api.fieldState = { get: () => this.farm.field, save: () => this.store.save(this.state) };
+    // The water truck and the combine reach the field through the tractor, which owns it.
+    this.api.field = () => this.upgrades.get('tractor')?.field ?? null;
     // Which way the balloon is heading. It turns round at the last page.
     this.heading = 1;
     const owned = ownedUpgrades(this.farm, content.rewards);
