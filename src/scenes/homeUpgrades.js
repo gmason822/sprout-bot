@@ -884,8 +884,10 @@ const ROW = { y: 168, from: -276, to: 284 };
 // The station: the one place where whichever vehicle is on duty stands. All three
 // farming vehicles are placed here (see PLACE), so a tap here is a tap on the station.
 const STATION = rect(-150, -190, 300, 196);
-// A tool that stands in for a vehicle he has not earned yet hangs here.
+// A tool that stands in for a vehicle he has not earned yet hangs here. The sickle
+// is tall, so it hangs higher, with the end of its handle just clear of the field.
 const TOOL_Y = -84;
+const SICKLE_Y = -160;
 // The little picture that says what a plot is waiting for sits at the plot's top edge.
 const BADGE_Y = PLOT.y - PLOT.height / 2 + 10;
 // How often a vehicle that is wanted gives a hop.
@@ -1085,19 +1087,31 @@ function tractor(scene, { sfx, add, put, fieldState, load }) {
 
   // ----- the tools that stand in for a vehicle he has not earned yet -----
   const can = wateringCan(add, 0, TOOL_Y).setScale(3).setVisible(false);
-  // A sickle: a crescent blade that comes to a point, on a short wooden handle.
+  // A sickle: a long wooden handle, and at the top of it a crescent blade that
+  // curves over and comes to a point. It is drawn from where the blade meets the handle.
   const blade = add.graphics();
-  blade.fillStyle(0x8d5a2b, 1).fillRoundedRect(40, 14, 20, 62, 8);
-  blade.lineStyle(4, 0x5b3a1e, 1).strokeRoundedRect(40, 14, 20, 62, 8);
   const turn = (deg) => (deg * Math.PI) / 180;
   const crescent = [];
   // Round the outside, from the handle over the top to the point...
-  for (let deg = 20; deg >= -175; deg -= 13) crescent.push({ x: Math.cos(turn(deg)) * 56, y: Math.sin(turn(deg)) * 56 });
+  for (let deg = 35; deg >= -172; deg -= 12) crescent.push({ x: -10 + Math.cos(turn(deg)) * 48, y: -6 + Math.sin(turn(deg)) * 48 });
   // ...and back along the inside, which is a tighter curve, so the blade tapers.
-  for (let deg = -168; deg <= 20; deg += 13) crescent.push({ x: 8 + Math.cos(turn(deg)) * 42, y: 8 + Math.sin(turn(deg)) * 42 });
+  for (let deg = -162; deg <= 35; deg += 12) crescent.push({ x: -3 + Math.cos(turn(deg)) * 36, y: 2 + Math.sin(turn(deg)) * 36 });
   blade.fillStyle(0xcfd8dc, 1).fillPoints(crescent, true);
   blade.lineStyle(5, 0x546e7a, 1).strokePoints(crescent, true);
-  const sickle = add.container(0, TOOL_Y, [blade]).setScale(1.5).setVisible(false);
+  // The handle is about twice as long as the blade is tall, with a knob at the end.
+  blade.fillStyle(0x8d5a2b, 1).fillRoundedRect(19, 16, 20, 104, 8);
+  blade.fillCircle(29, 120, 13);
+  blade.lineStyle(4, 0x5b3a1e, 1).strokeRoundedRect(19, 16, 20, 104, 8);
+  blade.strokeCircle(29, 120, 13);
+  blade.fillStyle(0x8d5a2b, 1).fillRect(22, 104, 14, 14);
+  blade.lineStyle(3, 0x5b3a1e, 1).lineBetween(21, 44, 37, 44).lineBetween(21, 58, 37, 58);
+  // A metal band where the blade is fixed on.
+  blade.fillStyle(0x78909c, 1).fillRoundedRect(16, 14, 26, 14, 4);
+  blade.lineStyle(3, 0x455a64, 1).strokeRoundedRect(16, 14, 26, 14, 4);
+  const sickle = add.container(0, SICKLE_Y, [blade]).setScale(1.3).setVisible(false);
+  // Where each tool hangs when it is not in use.
+  can.homeY = TOOL_Y;
+  sickle.homeY = SICKLE_Y;
   const tools = { water: can, harvest: sickle };
 
   // ----- the station: one vehicle, or its tool, is out at a time -----
@@ -1106,7 +1120,7 @@ function tractor(scene, { sfx, add, put, fieldState, load }) {
   const crew = {};
   let out = null;       // what is standing at the station now: a vehicle or a tool
   let working = false;
-  const homeY = (thing) => (thing === can || thing === sickle ? TOOL_Y : 0);
+  const homeY = (thing) => thing.homeY ?? 0;
   const standIn = (duty) => crew[duty]?.rig ?? tools[duty];
   /**
    * Put `next` at the station. The one that was there turns round and drives off to
@@ -1172,7 +1186,7 @@ function tractor(scene, { sfx, add, put, fieldState, load }) {
       cut(i);
       await pause(scene, 300);
     }
-    await tw(scene, { targets: tool, x: 0, y: TOOL_Y, angle: 0, duration: 420, ease: 'Sine.inOut' });
+    await tw(scene, { targets: tool, x: 0, y: homeY(tool), angle: 0, duration: 420, ease: 'Sine.inOut' });
   };
   const wobble = (thing) => tw(scene, { targets: thing, angle: { from: -10, to: 10 }, duration: 100, yoyo: true, repeat: 2, onComplete: () => thing.setAngle(0) });
 
